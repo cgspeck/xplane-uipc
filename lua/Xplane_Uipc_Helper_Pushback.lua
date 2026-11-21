@@ -102,7 +102,6 @@ local function can_start()
 end
 
 local function find_bpm()
-    log_call("find_bpm")
     if bp_started_dr == nil then
         bp_started_dr = XPLMFindDataRef("bp/started")
         bp_connected_dr = XPLMFindDataRef("bp/connected")
@@ -114,12 +113,10 @@ local function find_bpm()
 end
 
 local function read_bool(dr)
-    log_call("read_bool", dr)
     return dr ~= nil and XPLMGetDatai(dr) ~= 0
 end
 
 local function publish()
-    log_call("publish")
     set("xplane-uipc-helper/pushback/status", status)
 end
 
@@ -214,7 +211,6 @@ end
 -- Follows pushes started or ended outside xplane-uipc, and starts steering
 -- once BPM is pushing.
 function xplane_uipc_pushback_update()
-    log_call("xplane_uipc_pushback_update")
     local bpm = find_bpm()
     set("xplane-uipc-helper/pushback/bpm", bpm and 1 or 0)
 
