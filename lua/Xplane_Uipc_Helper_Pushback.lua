@@ -69,10 +69,26 @@ local function log(msg)
     logMsg("xplane-uipc pushback: " .. msg)
 end
 
+-- Emits a timestamped log line naming the called function and its arguments.
+local function log_call(name, ...)
+    local parts = {}
+    for i = 1, select("#", ...) do
+        local v = select(i, ...)
+        if type(v) == "string" then
+            parts[i] = string.format("%q", v)
+        else
+            parts[i] = tostring(v)
+        end
+    end
+    logMsg(string.format("[%s] xplane-uipc pushback: %s(%s)",
+        os.date("%Y-%m-%d %H:%M:%S"), name, table.concat(parts, ", ")))
+end
+
 -- A start is only sent on the ground and (nearly) stopped. BPM refuses
 -- otherwise, and a refused manual push leaves BPM unable to start one until
 -- the aircraft or airport is reloaded.
 local function can_start()
+    log_call("can_start")
     if xplane_uipc_pb_onground ~= 1
         or math.abs(xplane_uipc_pb_groundspeed) >= START_MAX_SPEED then
         if not refusal_logged then
@@ -86,6 +102,7 @@ local function can_start()
 end
 
 local function find_bpm()
+    log_call("find_bpm")
     if bp_started_dr == nil then
         bp_started_dr = XPLMFindDataRef("bp/started")
         bp_connected_dr = XPLMFindDataRef("bp/connected")
@@ -97,14 +114,17 @@ local function find_bpm()
 end
 
 local function read_bool(dr)
+    log_call("read_bool", dr)
     return dr ~= nil and XPLMGetDatai(dr) ~= 0
 end
 
 local function publish()
+    log_call("publish")
     set("xplane-uipc-helper/pushback/status", status)
 end
 
 local function steer_target(value)
+    log_call("steer_target", value)
     if value == TAIL_LEFT then
         return STEER_PRESSES
     elseif value == TAIL_RIGHT then
@@ -114,6 +134,7 @@ local function steer_target(value)
 end
 
 local function reset_push()
+    log_call("reset_push")
     our_push = false
     stopping = false
     start_requested_at = nil
@@ -122,6 +143,7 @@ local function reset_push()
 end
 
 local function apply_steering()
+    log_call("apply_steering")
     local diff = steer_target(status) - steer_applied
     local cmd = diff > 0 and TAIL_LEFT_CMD or TAIL_RIGHT_CMD
     for _ = 1, math.abs(diff) do
@@ -132,6 +154,7 @@ end
 
 -- ── Requests ──────────────────────────────────────────────────────
 local function bpm_request(value)
+    log_call("bpm_request", value)
     local started = read_bool(bp_started_dr)
     if value == OFF then
         if started and not stopping then
@@ -165,6 +188,7 @@ local function bpm_request(value)
 end
 
 local function default_request(value)
+    log_call("default_request", value)
     if value == OFF then
         command_once("sim/ground_ops/pushback_stop")
         status = OFF
@@ -177,6 +201,7 @@ local function default_request(value)
 end
 
 function xplane_uipc_pushback_request(value)
+    log_call("xplane_uipc_pushback_request", value)
     if find_bpm() then
         bpm_request(value)
     else
@@ -189,6 +214,7 @@ end
 -- Follows pushes started or ended outside xplane-uipc, and starts steering
 -- once BPM is pushing.
 function xplane_uipc_pushback_update()
+    log_call("xplane_uipc_pushback_update")
     local bpm = find_bpm()
     set("xplane-uipc-helper/pushback/bpm", bpm and 1 or 0)
 
