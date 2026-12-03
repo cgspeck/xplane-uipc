@@ -20,6 +20,7 @@ use ipc_host::{IpcCommands, create_ipc_window_and_run};
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::{Registry, fmt, layer::SubscriberExt, reload, util::SubscriberInitExt};
 pub mod about_window;
+mod diagnostics;
 pub mod menu;
 mod plugin_state;
 
@@ -177,6 +178,8 @@ pub unsafe extern "C" fn XPluginStart(
         .init();
     tracing::info!("Tracing initialized, log file: {}", log_path);
 
+    diagnostics::init();
+
     // ── Build menu ────────────────────────────────────────────────────────────
     build_menu();
 
@@ -261,6 +264,8 @@ struct Config {
     settings: Settings,
     #[serde(default)]
     log_levels: LogLevels,
+    #[serde(default)]
+    diagnostics: diagnostics::RawDiagnostics,
 }
 
 #[derive(serde::Deserialize)]
@@ -276,6 +281,7 @@ struct Settings {
 struct LogLevels {
     key_write: Option<String>,
     lua_request: Option<String>,
+    dataref_lifecycle: Option<String>,
 }
 
 /// The key-write level setting: `[log_levels] key_write`, falling back to the
@@ -318,6 +324,7 @@ fn parse_config_and_apply(config_path: &str) {
             }
             ipc_host::set_key_write_log_level(LevelFilter::INFO);
             ipc_host::set_lua_request_log_level(LevelFilter::INFO);
+            diagnostics::DATAREF_LIFECYCLE_LOG_LEVEL.set(LevelFilter::INFO);
             return;
         }
     };
@@ -341,6 +348,11 @@ fn parse_config_and_apply(config_path: &str) {
         "lua_request",
         config.log_levels.lua_request.as_deref(),
     ));
+    diagnostics::DATAREF_LIFECYCLE_LOG_LEVEL.set(parse_level_setting(
+        "dataref_lifecycle",
+        config.log_levels.dataref_lifecycle.as_deref(),
+    ));
+    diagnostics::set_config(&config.diagnostics);
 
     if let Some(hz) = config.settings.update_rate_hz {
         if hz == 0 {
@@ -360,6 +372,9 @@ unsafe extern "C" fn flight_loop_callback(
     _counter: i32,
     _refcon: *mut std::ffi::c_void,
 ) -> f32 {
+    // Before resolving, so a T+0s dump shows what the resolver is about to see.
+    diagnostics::run_due_dump();
+
     if DATAREF_RESOLUTION_REQUIRED.load(Ordering::Relaxed) {
         tracing::info!("resolving datarefs during flight loop callback");
         match find_load_and_resolve_mappings() {
@@ -586,6 +601,7 @@ pub unsafe extern "C" fn XPluginStop() {
 #[tracing::instrument(skip_all)]
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn XPluginReceiveMessage(_from: c_int, msg: c_int, param: *mut c_void) {
+    diagnostics::on_message(msg, param);
     if msg == XPLM_MSG_PLANE_LOADED {
         let plane_index = param as isize as i32;
         if plane_index == 0 {
@@ -647,7 +663,51 @@ mod tests {
         let config: Config = toml::from_str(include_str!("../config.toml")).unwrap();
         assert_eq!(config.log_levels.key_write.as_deref(), Some("info"));
         assert_eq!(config.log_levels.lua_request.as_deref(), Some("info"));
+        assert_eq!(config.log_levels.dataref_lifecycle.as_deref(), Some("info"));
         assert!(config.settings.key_write_log_level.is_none());
+        let (diag, warnings) = diagnostics::DiagnosticsConfig::from_raw(&config.diagnostics);
+        assert!(warnings.is_empty(), "{:?}", warnings);
+        assert!(!diag.dump_on_aircraft_load);
+    }
+
+    #[test]
+    fn dataref_lifecycle_level_is_parsed() {
+        let config: Config = toml::from_str(
+            "[settings]
+[log_levels]
+dataref_lifecycle = \"off\"
+",
+        )
+        .unwrap();
+        assert_eq!(config.log_levels.dataref_lifecycle.as_deref(), Some("off"));
+        let missing: Config = toml::from_str(
+            "[settings]
+",
+        )
+        .unwrap();
+        assert!(missing.log_levels.dataref_lifecycle.is_none());
+        assert_eq!(
+            parse_level_setting("dataref_lifecycle", Some("loud")),
+            LevelFilter::INFO
+        );
+    }
+
+    #[test]
+    fn diagnostics_table_is_parsed() {
+        let config: Config = toml::from_str(
+            "[settings]
+[diagnostics]
+dump_on_aircraft_load = true
+dump_scope = \"all\"
+dump_schedule_secs = [5, -1, 2.5]
+",
+        )
+        .unwrap();
+        let (diag, warnings) = diagnostics::DiagnosticsConfig::from_raw(&config.diagnostics);
+        assert!(diag.dump_on_aircraft_load);
+        assert_eq!(diag.scope, diagnostics::DumpScope::All);
+        assert_eq!(diag.schedule, vec![2.5, 5.0]);
+        assert_eq!(warnings.len(), 1);
     }
 
     #[test]

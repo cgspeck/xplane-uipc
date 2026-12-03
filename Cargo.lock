@@ -2677,6 +2677,7 @@ version = "3.1.0"
 dependencies = [
  "atomic_float",
  "bindgen",
+ "chrono",
  "ctrlc",
  "ipc_host",
  "serde",

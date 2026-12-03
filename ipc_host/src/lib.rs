@@ -185,9 +185,7 @@ unsafe extern "system" fn wnd_proc(
         && state.count < state.max
         && !raw_bytes.is_empty()
     {
-        let ts = chrono::Local::now()
-            .format("%Y-%m-%dT%H-%M-%S.%3fZ")
-            .to_string();
+        let ts = capture::file_timestamp(chrono::Utc::now());
         let mut bin_path = state.path.join(format!("{}.bin", ts));
         let mut counter = 0u32;
         while bin_path.exists() {

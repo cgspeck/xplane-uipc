@@ -9,3 +9,16 @@ log_level = "info"
 key_write = "info"
 # Macro and Lua requests written to 0x0D6C / 0x0D70, which the plugin can't run.
 lua_request = "info"
+# User aircraft load/unload/livery events and datarefs being registered.
+dataref_lifecycle = "info"
+
+# Dataref dumps: tab-separated files in Resources/plugins/xplane-uipc/dataref-dumps
+# listing datarefs with their type, owner plugin, value and whether they're
+# orphaned. "Dump Aircraft Datarefs" in the plugin menu writes one at any time.
+[diagnostics]
+# Also dump when the user aircraft loads, then at each delay below: seconds
+# after the first frame once loading has finished.
+dump_on_aircraft_load = false
+# "plugins" lists datarefs registered by plugins; "all" adds X-Plane's own.
+dump_scope = "plugins"
+dump_schedule_secs = [0, 1, 2, 5, 10, 20, 30]
