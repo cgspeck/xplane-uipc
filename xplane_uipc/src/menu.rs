@@ -13,6 +13,7 @@ const MENU_RELOAD_MAPPINGS: usize = 2;
 const MENU_CLEAR_LOG: usize = 3;
 const MENU_START_CAPTURE: usize = 4;
 const MENU_STOP_CAPTURE: usize = 5;
+const MENU_DUMP_DATAREFS: usize = 6;
 
 /// Handles clicks on the plugin menu items.
 ///
@@ -60,6 +61,10 @@ pub unsafe extern "C" fn menu_handler(_menu_ref: *mut c_void, item_ref: *mut c_v
                 let _ = tx.send(ipc_host::IpcCommands::StopCapture);
             }
         }
+        MENU_DUMP_DATAREFS => {
+            xplane_log("Dump aircraft datarefs requested");
+            crate::diagnostics::dump("manual", None);
+        }
         _ => {}
     }
 }
@@ -105,6 +110,12 @@ pub fn build_menu() {
             menu_id,
             CString::new("Stop Capture").unwrap().as_ptr(),
             MENU_STOP_CAPTURE as *mut c_void,
+            0,
+        );
+        XPLMAppendMenuItem(
+            menu_id,
+            CString::new("Dump Aircraft Datarefs").unwrap().as_ptr(),
+            MENU_DUMP_DATAREFS as *mut c_void,
             0,
         );
         XPLMAppendMenuItem(
