@@ -54,7 +54,7 @@ Every time the user aircraft loads, `uipc.log` gets a line with its `.acf` file 
 
 "X-Plane UIPC" -> "Dump Aircraft Datarefs" writes a dataref dump to `C:\X-Plane 12\Resources\plugins\xplane-uipc\dataref-dumps`. It's a tab-separated file with one row per dataref: registration index, name, types, whether it's writable, whether it's good (`0` means orphaned: its plugin has gone, and it reads 0), owner plugin ID and name, and current value. A summary line in `uipc.log` counts datarefs per owner and what changed since the previous dump.
 
-To see how an aircraft's plugins register datarefs while it loads, set `dump_on_aircraft_load = true` in the `[diagnostics]` table of `config.toml`. A dump is then written when the aircraft-loaded message arrives (`msg`), and again after each delay in `dump_schedule_secs` (`T+0s` is the first frame after loading). `dump_scope = "all"` adds X-Plane's own datarefs. Dumps take a moment on the main thread, so leave this off when you're not investigating.
+To see how an aircraft's plugins register datarefs while it loads, set `dump_on_aircraft_load = true` in the `[diagnostics]` table of `config.toml`. A dump is then written when the aircraft-loaded message arrives (`msg`), and again after each delay in `dump_schedule_secs`, counted from the first frame after loading (`T+0s`). `dump_scope = "all"` adds X-Plane's own datarefs. Dumps take a moment on the main thread, so leave this off when you're not investigating.
 
 ## List of supported Offsets
 

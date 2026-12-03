@@ -112,11 +112,15 @@ The plugin menu SHALL have a "Dump Aircraft Datarefs" item. Selecting it SHALL w
 
 ### Requirement: Scheduled dumps on aircraft load
 
-When `[diagnostics] dump_on_aircraft_load = true`, a user-plane `XPLM_MSG_PLANE_LOADED` SHALL write a `msg` dump while handling the message. It SHALL then write one dump per delay in `dump_schedule_secs`, on the first flight-loop tick at or after that many real-time seconds since the message. A delay of `0` means the first tick. The setting defaults to false.
+When `[diagnostics] dump_on_aircraft_load = true`, a user-plane `XPLM_MSG_PLANE_LOADED` SHALL write a `msg` dump while handling the message. It SHALL then write one dump per delay in `dump_schedule_secs`, on the first flight-loop tick at or after that many real-time seconds since the first flight-loop tick after the message. A delay of `0` means that first tick. Delays count from the first tick, not from the message, because the aircraft loads between the two, which can take more than a minute. The setting defaults to false.
 
 #### Scenario: Default schedule
 - **WHEN** `dump_on_aircraft_load = true`, `dump_schedule_secs` is unset, and the user loads an aircraft
 - **THEN** dumps labelled `msg`, `T+0s`, `T+1s`, `T+2s`, `T+5s`, `T+10s`, `T+20s` and `T+30s` are written
+
+#### Scenario: Slow aircraft load
+- **WHEN** the first flight-loop tick comes 40 seconds after the message
+- **THEN** only the `T+0s` dump runs on that tick, and the `T+1s` dump runs on the first tick at least 1 second later
 
 #### Scenario: Disabled by default
 - **WHEN** `[diagnostics]` is absent and the user loads an aircraft
@@ -124,15 +128,15 @@ When `[diagnostics] dump_on_aircraft_load = true`, a user-plane `XPLM_MSG_PLANE_
 
 ### Requirement: Dump schedule configuration
 
-`dump_schedule_secs` SHALL default to `[0, 1, 2, 5, 10, 20, 30]`. Negative or non-finite delays SHALL be ignored with a warning, and duplicates SHALL be dropped. Dumps SHALL run in ascending delay order. Each scheduled dump's summary SHALL include the actual time since the message. `[diagnostics]` changes SHALL take effect on the next aircraft load after a config reload.
+`dump_schedule_secs` SHALL default to `[0, 1, 2, 5, 10, 20, 30]`. Negative or non-finite delays SHALL be ignored with a warning, and duplicates SHALL be dropped. Dumps SHALL run in ascending delay order. Each scheduled dump's summary SHALL include the actual time since the first tick and since the message. `[diagnostics]` changes SHALL take effect on the next aircraft load after a config reload.
 
 #### Scenario: Invalid delay
 - **WHEN** `dump_schedule_secs = [5, -1, 2]`
 - **THEN** a warning about `-1` is logged, and dumps run at 2 and 5 seconds
 
 #### Scenario: Dump runs late
-- **WHEN** the 1-second dump is due but the next flight-loop tick comes 1.4 seconds after the message
-- **THEN** the `T+1s` dump runs on that tick, and its summary reports 1.4 seconds
+- **WHEN** the 1-second dump is due but the next flight-loop tick comes 1.4 seconds after the first tick
+- **THEN** the `T+1s` dump runs on that tick, and its summary reports 1.4 seconds after the first tick
 
 ### Requirement: Dump schedule restarts on a new load
 

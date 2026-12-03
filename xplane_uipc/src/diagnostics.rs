@@ -125,28 +125,52 @@ fn normalise_schedule(delays: &[f64], warnings: &mut Vec<String>) -> Vec<f64> {
 // ─── Schedule ─────────────────────────────────────────────────────────────────
 
 /// Dumps still to run after a user plane load.
+///
+/// Delays count from the first flight-loop tick after the load, not from the
+/// message: aircraft plugins only register their datarefs while the aircraft
+/// loads, which takes anywhere from a few seconds to a minute and a half.
 #[derive(Debug)]
 pub struct Schedule {
-    start: Instant,
+    loaded_at: Instant,
+    first_tick: Option<Instant>,
     pending: VecDeque<f64>,
 }
 
+/// When a scheduled dump actually ran.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct DumpTiming {
+    /// Seconds since the first flight-loop tick after the load.
+    pub since_first_tick: f64,
+    /// Seconds since the plane-loaded message.
+    pub since_load: f64,
+}
+
 impl Schedule {
-    pub fn new(start: Instant, delays: &[f64]) -> Self {
+    pub fn new(loaded_at: Instant, delays: &[f64]) -> Self {
         Self {
-            start,
+            loaded_at,
+            first_tick: None,
             pending: delays.iter().copied().collect(),
         }
     }
 
-    /// The next dump due at `now`, as (scheduled delay, actual seconds since
-    /// the load). At most one per call, so one tick never runs two dumps.
-    pub fn due(&mut self, now: Instant) -> Option<(f64, f64)> {
+    /// The next dump due at the tick `now`, as (scheduled delay, timing). The
+    /// first call marks the first tick. At most one dump per call, so one tick
+    /// never runs two dumps.
+    pub fn due(&mut self, now: Instant) -> Option<(f64, DumpTiming)> {
         let next = *self.pending.front()?;
-        let elapsed = now.saturating_duration_since(self.start).as_secs_f64();
-        if elapsed >= next {
+        let first_tick = *self.first_tick.get_or_insert(now);
+        let since_first_tick = now.saturating_duration_since(first_tick).as_secs_f64();
+        if since_first_tick >= next {
             self.pending.pop_front();
-            Some((next, elapsed))
+            let since_load = now.saturating_duration_since(self.loaded_at).as_secs_f64();
+            Some((
+                next,
+                DumpTiming {
+                    since_first_tick,
+                    since_load,
+                },
+            ))
         } else {
             None
         }
@@ -388,10 +412,15 @@ pub fn summary_line(
     counts: &BTreeMap<String, usize>,
     d: &DumpDiff,
     took_ms: u128,
-    after_load: Option<f64>,
+    timing: Option<DumpTiming>,
 ) -> String {
-    let at = after_load
-        .map(|s| format!(" at {:.2}s after aircraft load", s))
+    let at = timing
+        .map(|t| {
+            format!(
+                " at {:.2}s after the first frame ({:.2}s after aircraft load)",
+                t.since_first_tick, t.since_load
+            )
+        })
         .unwrap_or_default();
     let owners: Vec<String> = counts.iter().map(|(o, n)| format!("{}={}", o, n)).collect();
     format!(
@@ -550,13 +579,13 @@ pub fn run_due_dump() {
         }
         due
     };
-    if let Some((delay, actual)) = due {
-        dump(&delay_label(delay), Some(actual));
+    if let Some((delay, timing)) = due {
+        dump(&delay_label(delay), Some(timing));
     }
 }
 
 /// Write one dump and log its summary. Errors are logged, never raised.
-pub fn dump(label: &str, after_load: Option<f64>) {
+pub fn dump(label: &str, timing: Option<DumpTiming>) {
     let started = Instant::now();
     let records = read_records();
     let (scope, sim_owner) = {
@@ -608,7 +637,7 @@ pub fn dump(label: &str, after_load: Option<f64>) {
             &owner_counts(&listed, &owners),
             &d,
             started.elapsed().as_millis(),
-            after_load,
+            timing,
         )
     );
 }
@@ -900,33 +929,75 @@ mod tests {
 
     // ── Schedule ──
 
+    fn secs(s: f64) -> Duration {
+        Duration::from_secs_f64(s)
+    }
+
+    fn close(a: f64, b: f64) -> bool {
+        (a - b).abs() < 1e-6
+    }
+
     #[test]
     fn schedule_runs_delays_in_order() {
-        let start = Instant::now();
-        let mut s = Schedule::new(start, &DEFAULT_SCHEDULE);
-        assert_eq!(s.due(start), Some((0.0, 0.0)));
-        assert_eq!(s.due(start + Duration::from_millis(500)), None);
-        let (delay, _) = s.due(start + Duration::from_secs(1)).unwrap();
+        let loaded = Instant::now();
+        let first = loaded + secs(30.0);
+        let mut s = Schedule::new(loaded, &DEFAULT_SCHEDULE);
+        let (delay, t) = s.due(first).unwrap();
+        assert_eq!(delay, 0.0);
+        assert!(
+            close(t.since_first_tick, 0.0) && close(t.since_load, 30.0),
+            "{:?}",
+            t
+        );
+        assert_eq!(s.due(first + secs(0.5)), None);
+        let (delay, _) = s.due(first + secs(1.0)).unwrap();
         assert_eq!(delay, 1.0);
         assert!(!s.is_done());
     }
 
     #[test]
+    fn delays_count_from_the_first_tick_not_the_message() {
+        // Loading took 40 s: only T+0s is due on the first tick, even though
+        // 40 s have passed since the message.
+        let loaded = Instant::now();
+        let first = loaded + secs(40.0);
+        let mut s = Schedule::new(loaded, &[0.0, 1.0, 30.0]);
+        assert_eq!(s.due(first).map(|d| d.0), Some(0.0));
+        assert_eq!(s.due(first), None);
+        assert_eq!(s.due(first + secs(29.0)).map(|d| d.0), Some(1.0));
+        assert_eq!(s.due(first + secs(29.0)), None);
+        assert_eq!(s.due(first + secs(30.0)).map(|d| d.0), Some(30.0));
+    }
+
+    #[test]
+    fn schedule_without_zero_delay_starts_at_first_tick() {
+        let loaded = Instant::now();
+        let first = loaded + secs(20.0);
+        let mut s = Schedule::new(loaded, &[5.0]);
+        assert_eq!(s.due(first), None);
+        assert_eq!(s.due(first + secs(4.9)), None);
+        assert_eq!(s.due(first + secs(5.0)).map(|d| d.0), Some(5.0));
+    }
+
+    #[test]
     fn late_tick_reports_actual_delay() {
-        let start = Instant::now();
-        let mut s = Schedule::new(start, &[1.0]);
-        let (delay, actual) = s.due(start + Duration::from_millis(1400)).unwrap();
+        let loaded = Instant::now();
+        let first = loaded + secs(20.0);
+        let mut s = Schedule::new(loaded, &[0.0, 1.0]);
+        s.due(first).unwrap();
+        let (delay, t) = s.due(first + secs(1.4)).unwrap();
         assert_eq!(delay, 1.0);
-        assert!((actual - 1.4).abs() < 1e-9, "{}", actual);
+        assert!(close(t.since_first_tick, 1.4), "{:?}", t);
+        assert!(close(t.since_load, 21.4), "{:?}", t);
         assert!(s.is_done());
     }
 
     #[test]
     fn overdue_delays_come_out_one_per_call() {
-        let start = Instant::now();
-        let mut s = Schedule::new(start, &[0.0, 1.0, 2.0]);
-        let late = start + Duration::from_secs(10);
-        assert_eq!(s.due(late).map(|d| d.0), Some(0.0));
+        let loaded = Instant::now();
+        let mut s = Schedule::new(loaded, &[0.0, 1.0, 2.0]);
+        assert_eq!(s.due(loaded).map(|d| d.0), Some(0.0));
+        let late = loaded + secs(10.0);
         assert_eq!(s.due(late).map(|d| d.0), Some(1.0));
         assert_eq!(s.due(late).map(|d| d.0), Some(2.0));
         assert_eq!(s.due(late), None);
@@ -1094,11 +1165,15 @@ mod tests {
                 revived: 1,
             },
             12,
-            Some(1.4),
+            Some(DumpTiming {
+                since_first_tick: 1.4,
+                since_load: 31.25,
+            }),
         );
         for part in [
             "'T+1s'",
-            "1.40s",
+            "1.40s after the first frame",
+            "31.25s after aircraft load",
             "2 datarefs",
             "5 new",
             "3 good->orphaned",

@@ -16,7 +16,8 @@ dataref_lifecycle = "info"
 # listing datarefs with their type, owner plugin, value and whether they're
 # orphaned. "Dump Aircraft Datarefs" in the plugin menu writes one at any time.
 [diagnostics]
-# Also dump when the user aircraft loads, then at each delay below (seconds).
+# Also dump when the user aircraft loads, then at each delay below: seconds
+# after the first frame once loading has finished.
 dump_on_aircraft_load = false
 # "plugins" lists datarefs registered by plugins; "all" adds X-Plane's own.
 dump_scope = "plugins"

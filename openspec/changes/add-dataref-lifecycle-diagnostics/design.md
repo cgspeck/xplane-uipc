@@ -64,9 +64,11 @@ This follows the `lua_request` pattern: an atomic level in `xplane_uipc`, set fr
 
 ### Scheduling in real time, from the flight loop
 
-On a user-plane `PLANE_LOADED`, when `dump_on_aircraft_load` is true, the message handler takes the `msg` dump inline and stores a `Schedule { start: Instant, pending: VecDeque<f64> }` in `DiagState`, replacing any existing one. On each tick, the flight-loop callback checks whether the first pending delay has passed. If it has, the callback takes one dump and pops that delay. If several delays are overdue, it writes them on consecutive ticks, so no tick does more than one dump. The check runs before the `DATAREF_RESOLUTION_REQUIRED` handling, so the `T+0s` dump shows what the resolver is about to see.
+On a user-plane `PLANE_LOADED`, when `dump_on_aircraft_load` is true, the message handler takes the `msg` dump inline and stores a `Schedule { loaded_at: Instant, first_tick: Option<Instant>, pending: VecDeque<f64> }` in `DiagState`, replacing any existing one. The first flight-loop tick after the message records `first_tick`, and delays count from there. On each tick, the flight-loop callback checks whether the first pending delay has passed. If it has, the callback takes one dump and pops that delay. If several delays are overdue, it writes them on consecutive ticks, so no tick does more than one dump. The check runs before the `DATAREF_RESOLUTION_REQUIRED` handling, so the `T+0s` dump shows what the resolver is about to see.
 
-The schedule uses real time (`Instant`), not sim time. Sim time stops while the sim is paused and during loading, and the question is how long, in wall-clock time, plugins take to register. The summary records the measured delay.
+The schedule uses real time (`Instant`), not sim time. Sim time stops while the sim is paused and during loading, and the question is how long, in wall-clock time, plugins take to register. The summary records the measured time since the first tick and since the message.
+
+The first version counted delays from the message. The test run showed that loading takes 17–92 s between the message and the first tick, so every delay shorter than that fell due at once and the dumps ran back to back (see findings.md). Counting from the first tick makes `T+<n>s` mean n seconds after the aircraft finished loading, and the time since the message is still in the summary.
 
 The `[diagnostics]` config is read into a global when the config loads, and copied into the schedule when the plane loads. That gives the "next aircraft load" behaviour in the spec without extra state.
 
