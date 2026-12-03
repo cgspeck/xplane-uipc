@@ -44,6 +44,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
              #include \"XPLMDisplay.h\"\n\
              #include \"XPLMGraphics.h\"\n\
              #include \"XPLMMenus.h\"\n\
+             #include \"XPLMPlanes.h\"\n\
              #include \"XPLMPlugin.h\"\n\
              #include \"XPLMProcessing.h\"\n\
              #include \"XPStandardWidgets.h\"\n\
@@ -101,12 +102,24 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .allowlist_function("XPLMUnregisterFlightLoopCallback")
         .allowlist_function("XPLMCreateFlightLoop")
         .allowlist_function("XPLMSetFlightLoopCallbackInterval")
+        .allowlist_function("XPLMGetElapsedTime")
+        .allowlist_function("XPLMHasFeature")
+        .allowlist_function("XPLMCountDataRefs")
+        .allowlist_function("XPLMGetDataRefsByIndex")
+        .allowlist_function("XPLMGetDataRefInfo")
+        .allowlist_function("XPLMIsDataRefGood")
+        .allowlist_function("XPLMCountPlugins")
+        .allowlist_function("XPLMGetNthPlugin")
+        .allowlist_function("XPLMGetPluginInfo")
+        .allowlist_function("XPLMGetNthAircraftModel")
         // allow-list types
         .allowlist_type("XPLMMenuID")
         .allowlist_type("XPWidgetMessage")
         .allowlist_type("XPWidgetID")
         .allowlist_type("XPLMDataRef")
         .allowlist_type("XPLMCommandRef")
+        .allowlist_type("XPLMDataRefInfo_t")
+        .allowlist_type("XPLMPluginID")
         // allow-list variables
         .allowlist_var("xplmFont_Proportional")
         .allowlist_var("xpWidgetClass_MainWindow")
@@ -116,6 +129,9 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .allowlist_var("xpProperty_CaptionLit")
         .allowlist_var("xpMessage_CloseButtonPushed")
         .allowlist_var("XPLM_MSG_PLANE_LOADED")
+        .allowlist_var("XPLM_MSG_PLANE_UNLOADED")
+        .allowlist_var("XPLM_MSG_LIVERY_LOADED")
+        .allowlist_var("XPLM_MSG_DATAREFS_ADDED")
         .allowlist_var("XPLM_USE_NATIVE_PATHS")
         .allowlist_var("XPLM_USE_NATIVE_WIDGET_WINDOWS")
         .allowlist_var("xplmType_Int")
