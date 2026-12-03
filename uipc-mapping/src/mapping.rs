@@ -98,7 +98,7 @@ pub struct DatarefMapping {
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-struct RawMapping {
+pub(crate) struct RawMapping {
     #[serde(deserialize_with = "parse_hex_or_dec")]
     offset: u16,
     #[serde(deserialize_with = "parse_fsuipc_type")]
@@ -144,190 +144,7 @@ pub fn load_mappings<P: AsRef<Path>>(path: P) -> Result<MappingConfig, String> {
     let raw: MappingFile = toml::from_str(&text)
         .map_err(|e| format!("TOML parse error in '{}': {}", path.display(), e))?;
 
-    let mut mappings = Vec::with_capacity(raw.mappings.len());
-    let mut load_errors = Vec::new();
-
-    for r in raw.mappings {
-        let raw_size = match r.fsuipc_type {
-            FsuipcType::String => r.size.unwrap_or(0),
-            _ => r.fsuipc_type.size(),
-        };
-        let end = r.offset as usize + raw_size;
-        if end > crate::FSUIPC_DATA_SIZE {
-            load_errors.push(format!(
-                "offset 0x{:04X} + {} bytes exceeds FSUIPC_DATA_SIZE (0x10000)",
-                r.offset, raw_size
-            ));
-            continue;
-        }
-
-        if r.fsuipc_type == FsuipcType::String {
-            if r.size.is_none() {
-                load_errors.push(format!(
-                    "offset 0x{:04X}: string type requires 'size' field",
-                    r.offset
-                ));
-                continue;
-            }
-            if r.expr.is_some() {
-                load_errors.push(format!(
-                    "offset 0x{:04X}: string type does not support 'expr'",
-                    r.offset
-                ));
-                continue;
-            }
-            if r.static_value.is_some() {
-                load_errors.push(format!(
-                    "offset 0x{:04X}: string type uses 'static_value_str' instead of 'static_value'",
-                    r.offset
-                ));
-                continue;
-            }
-            if r.dataref.is_none() && r.static_value_str.is_none() {
-                load_errors.push(format!(
-                    "offset 0x{:04X}: string type requires 'dataref' or 'static_value_str'",
-                    r.offset
-                ));
-                continue;
-            }
-            if r.dataref.is_some() && r.static_value_str.is_some() {
-                load_errors.push(format!(
-                    "offset 0x{:04X}: string type cannot have both 'dataref' and 'static_value_str'",
-                    r.offset
-                ));
-                continue;
-            }
-        }
-
-        if r.dataref.is_some() && r.expr.is_some() {
-            load_errors.push(format!(
-                "offset 0x{:04X}: cannot have both 'dataref' and 'expr'",
-                r.offset
-            ));
-            continue;
-        }
-        let present_tables = [
-            (WriteTable::Exprs, r.write_exprs.is_some()),
-            (WriteTable::Commands, r.write_commands.is_some()),
-        ];
-        let table_error = present_tables.iter().find_map(|&(table, present)| {
-            if !present {
-                None
-            } else if r.expr.is_none() {
-                Some(format!("'{}' requires 'expr'", table.name()))
-            } else if !r.writable {
-                Some(format!("'{}' requires 'writable = true'", table.name()))
-            } else {
-                None
-            }
-        });
-        if let Some(e) = table_error {
-            load_errors.push(format!("offset 0x{:04X}: {}", r.offset, e));
-            continue;
-        }
-
-        let source = if let Some(expr_src) = r.expr {
-            let expr = match Expr::parse(&expr_src) {
-                Ok(e) => e,
-                Err(e) => {
-                    load_errors.push(format!(
-                        "offset 0x{:04X}: expr parse error: {}",
-                        r.offset, e
-                    ));
-                    continue;
-                }
-            };
-
-            let raw_refs = r.datarefs.unwrap_or_default();
-            let mut datarefs: HashMap<String, (String, Option<i32>)> = HashMap::new();
-            for (name, path_str) in raw_refs {
-                let (p, idx) = parse_dataref_with_index(&path_str);
-                datarefs.insert(name, (p, idx));
-            }
-
-            let update_if_expr = match r.update_if_expr {
-                Some(v) => match Expr::parse(&v) {
-                    Ok(e) => Some(e),
-                    Err(e) => {
-                        load_errors.push(format!(
-                            "offset 0x{:04X}: update_if_expr parse error: {}",
-                            r.offset, e
-                        ));
-                        continue;
-                    }
-                },
-                None => None,
-            };
-
-            if r.writable && r.write_exprs.is_none() && r.write_commands.is_none() {
-                load_errors.push(format!(
-                    "offset 0x{:04X}: a writable expression mapping needs 'write_exprs' or 'write_commands'",
-                    r.offset
-                ));
-                continue;
-            }
-            let parsed = parse_write_table(WriteTable::Exprs, r.write_exprs, &datarefs).and_then(
-                |write_exprs| {
-                    parse_write_table(WriteTable::Commands, r.write_commands, &datarefs)
-                        .map(|write_commands| (write_exprs, write_commands))
-                },
-            );
-            let (write_exprs, write_commands) = match parsed {
-                Ok(tables) => tables,
-                Err(e) => {
-                    load_errors.push(format!("offset 0x{:04X}: {}", r.offset, e));
-                    continue;
-                }
-            };
-
-            MappingSource::Expr {
-                datarefs,
-                expr,
-                update_if_expr,
-                write_exprs,
-                write_commands,
-            }
-        } else if let Some(dr) = r.dataref {
-            // The read is the constant `offset_add`, so a write can't be reversed.
-            if r.writable && r.scale == 0.0 {
-                load_errors.push(format!(
-                    "offset 0x{:04X}: a writable mapping can't have 'scale = 0'",
-                    r.offset
-                ));
-                continue;
-            }
-            let (path, idx) = parse_dataref_with_index(&dr);
-            MappingSource::Simple {
-                dataref_path: path,
-                array_index: idx,
-                scale: r.scale,
-                offset_add: r.offset_add,
-            }
-        } else if let Some(s) = r.static_value_str {
-            MappingSource::StaticStr { static_str: s }
-        } else if let Some(sv) = r.static_value {
-            MappingSource::Static { static_value: sv }
-        } else {
-            load_errors.push(format!(
-                "offset 0x{:04X}: must have 'dataref', 'expr', 'static_value', or 'static_value_str'",
-                r.offset
-            ));
-            continue;
-        };
-
-        let size = match r.fsuipc_type {
-            FsuipcType::String => r.size.unwrap_or(0),
-            _ => r.fsuipc_type.size(),
-        };
-
-        mappings.push(DatarefMapping {
-            offset: r.offset,
-            fsuipc_type: r.fsuipc_type,
-            size,
-            source,
-            writable: r.writable,
-        });
-    }
+    let (mappings, load_errors) = convert_mappings(raw.mappings);
 
     if mappings.is_empty() && !load_errors.is_empty() {
         return Err(format!(
@@ -341,6 +158,189 @@ pub fn load_mappings<P: AsRef<Path>>(path: P) -> Result<MappingConfig, String> {
     Ok(MappingConfig {
         mappings,
         load_errors,
+    })
+}
+
+/// Convert raw mappings, in order, into mappings and load errors. A mapping
+/// with an error is left out.
+pub(crate) fn convert_mappings(raw: Vec<RawMapping>) -> (Vec<DatarefMapping>, Vec<String>) {
+    let mut mappings = Vec::with_capacity(raw.len());
+    let mut load_errors = Vec::new();
+    for r in raw {
+        match convert_mapping(r) {
+            Ok(m) => mappings.push(m),
+            Err(e) => load_errors.push(e),
+        }
+    }
+    (mappings, load_errors)
+}
+
+/// Check one raw mapping and build its `DatarefMapping`. Errors name the offset.
+fn convert_mapping(r: RawMapping) -> Result<DatarefMapping, String> {
+    let raw_size = match r.fsuipc_type {
+        FsuipcType::String => r.size.unwrap_or(0),
+        _ => r.fsuipc_type.size(),
+    };
+    let end = r.offset as usize + raw_size;
+    if end > crate::FSUIPC_DATA_SIZE {
+        return Err(format!(
+            "offset 0x{:04X} + {} bytes exceeds FSUIPC_DATA_SIZE (0x10000)",
+            r.offset, raw_size
+        ));
+    }
+
+    if r.fsuipc_type == FsuipcType::String {
+        if r.size.is_none() {
+            return Err(format!(
+                "offset 0x{:04X}: string type requires 'size' field",
+                r.offset
+            ));
+        }
+        if r.expr.is_some() {
+            return Err(format!(
+                "offset 0x{:04X}: string type does not support 'expr'",
+                r.offset
+            ));
+        }
+        if r.static_value.is_some() {
+            return Err(format!(
+                "offset 0x{:04X}: string type uses 'static_value_str' instead of 'static_value'",
+                r.offset
+            ));
+        }
+        if r.dataref.is_none() && r.static_value_str.is_none() {
+            return Err(format!(
+                "offset 0x{:04X}: string type requires 'dataref' or 'static_value_str'",
+                r.offset
+            ));
+        }
+        if r.dataref.is_some() && r.static_value_str.is_some() {
+            return Err(format!(
+                "offset 0x{:04X}: string type cannot have both 'dataref' and 'static_value_str'",
+                r.offset
+            ));
+        }
+    }
+
+    if r.dataref.is_some() && r.expr.is_some() {
+        return Err(format!(
+            "offset 0x{:04X}: cannot have both 'dataref' and 'expr'",
+            r.offset
+        ));
+    }
+    let present_tables = [
+        (WriteTable::Exprs, r.write_exprs.is_some()),
+        (WriteTable::Commands, r.write_commands.is_some()),
+    ];
+    let table_error = present_tables.iter().find_map(|&(table, present)| {
+        if !present {
+            None
+        } else if r.expr.is_none() {
+            Some(format!("'{}' requires 'expr'", table.name()))
+        } else if !r.writable {
+            Some(format!("'{}' requires 'writable = true'", table.name()))
+        } else {
+            None
+        }
+    });
+    if let Some(e) = table_error {
+        return Err(format!("offset 0x{:04X}: {}", r.offset, e));
+    }
+
+    let source = if let Some(expr_src) = r.expr {
+        let expr = match Expr::parse(&expr_src) {
+            Ok(e) => e,
+            Err(e) => {
+                return Err(format!(
+                    "offset 0x{:04X}: expr parse error: {}",
+                    r.offset, e
+                ));
+            }
+        };
+
+        let raw_refs = r.datarefs.unwrap_or_default();
+        let mut datarefs: HashMap<String, (String, Option<i32>)> = HashMap::new();
+        for (name, path_str) in raw_refs {
+            let (p, idx) = parse_dataref_with_index(&path_str);
+            datarefs.insert(name, (p, idx));
+        }
+
+        let update_if_expr = match r.update_if_expr {
+            Some(v) => match Expr::parse(&v) {
+                Ok(e) => Some(e),
+                Err(e) => {
+                    return Err(format!(
+                        "offset 0x{:04X}: update_if_expr parse error: {}",
+                        r.offset, e
+                    ));
+                }
+            },
+            None => None,
+        };
+
+        if r.writable && r.write_exprs.is_none() && r.write_commands.is_none() {
+            return Err(format!(
+                "offset 0x{:04X}: a writable expression mapping needs 'write_exprs' or 'write_commands'",
+                r.offset
+            ));
+        }
+        let parsed = parse_write_table(WriteTable::Exprs, r.write_exprs, &datarefs).and_then(
+            |write_exprs| {
+                parse_write_table(WriteTable::Commands, r.write_commands, &datarefs)
+                    .map(|write_commands| (write_exprs, write_commands))
+            },
+        );
+        let (write_exprs, write_commands) = match parsed {
+            Ok(tables) => tables,
+            Err(e) => {
+                return Err(format!("offset 0x{:04X}: {}", r.offset, e));
+            }
+        };
+
+        MappingSource::Expr {
+            datarefs,
+            expr,
+            update_if_expr,
+            write_exprs,
+            write_commands,
+        }
+    } else if let Some(dr) = r.dataref {
+        // The read is the constant `offset_add`, so a write can't be reversed.
+        if r.writable && r.scale == 0.0 {
+            return Err(format!(
+                "offset 0x{:04X}: a writable mapping can't have 'scale = 0'",
+                r.offset
+            ));
+        }
+        let (path, idx) = parse_dataref_with_index(&dr);
+        MappingSource::Simple {
+            dataref_path: path,
+            array_index: idx,
+            scale: r.scale,
+            offset_add: r.offset_add,
+        }
+    } else if let Some(s) = r.static_value_str {
+        MappingSource::StaticStr { static_str: s }
+    } else if let Some(sv) = r.static_value {
+        MappingSource::Static { static_value: sv }
+    } else {
+        return Err(format!(
+            "offset 0x{:04X}: must have 'dataref', 'expr', 'static_value', or 'static_value_str'",
+            r.offset
+        ));
+    };
+
+    let size = match r.fsuipc_type {
+        FsuipcType::String => r.size.unwrap_or(0),
+        _ => r.fsuipc_type.size(),
+    };
+
+    Ok(DatarefMapping {
+        offset: r.offset,
+        fsuipc_type: r.fsuipc_type,
+        size,
+        source,
+        writable: r.writable,
     })
 }
 
