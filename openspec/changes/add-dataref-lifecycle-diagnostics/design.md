@@ -10,6 +10,14 @@ See proposal.md for why. What exists today:
 - Captures go to `Resources/plugins/xplane-uipc/capture/`, using timestamps formatted with `chrono` in `ipc_host`.
 - Every SDK call has to happen on X-Plane's main thread: plugin entry points, message handler, flight loop and menu handler.
 
+What the documentation says about timing:
+
+- The [XPLMDataAccess](https://developer.x-plane.com/sdk/XPLMDataAccess/) and [XPLMPlugin](https://developer.x-plane.com/sdk/XPLMPlugin/) pages online match the vendored 4.3.0 headers. They say plugin load order isn't guaranteed, that datarefs are orphaned rather than destroyed, and that `DATAREFS_ADDED` fires when new datarefs are registered. They don't say when `PLANE_LOADED` arrives relative to the aircraft's plugins starting.
+- The [Deferred Initialization](https://developer.x-plane.com/article/deferredinitialization/) tech note tells aircraft-package plugins to register datarefs that drive animated objects in `XPluginStart`. Objects look up those datarefs while loading, and flight loops only run once all loading has finished. It also warns that a dataref can be found while its provider is disabled but may not be readable.
+- The XPPython3 docs, which are third-party, describe the old aircraft's plugins being disabled and stopped before the new aircraft's plugins start and enable. That's when orphaning happens.
+
+**Expected result:** datarefs behind cockpit animation should already be `good` in the `T+0s` dump. Anything that appears later is a non-animation or lazily created dataref, and those are the ones that would need a warmup period in the layered-mappings change.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -92,3 +100,4 @@ None. Everything new is additive. Scheduled dumps are off by default, and lifecy
 
 - Which owner ID X-Plane's own datarefs report. The startup lookup handles it either way, and the first run logs the answer.
 - Whether orphaned datarefs still report their original owner ID. The dumps will show this. Nothing in this change depends on the answer.
+- Whether the expected result holds: animation datarefs are `good` by `T+0s`, and only non-animation or lazy datarefs appear later. The `msg` dump shows whether any of them exist even before the first tick. The answer feeds the warmup design of the layered-mappings change, not this one.
