@@ -5,7 +5,7 @@
 See proposal.md for why. What exists today:
 
 - `XPluginReceiveMessage` (`xplane_uipc/src/lib.rs`) handles only `XPLM_MSG_PLANE_LOADED` for the user plane. It sets `DATAREF_RESOLUTION_REQUIRED`, and the next flight-loop tick re-resolves mappings.
-- `build.rs` defines `XPLM400` through `XPLM420`, so `XPLMCountDataRefs`, `XPLMGetDataRefsByIndex`, `XPLMGetDataRefInfo`, `XPLMIsDataRefGood`, `XPLMHasFeature` and `XPLM_MSG_DATAREFS_ADDED` are already in the generated bindings.
+- `build.rs` defines `XPLM400` through `XPLM420`, so the headers declare `XPLMCountDataRefs`, `XPLMGetDataRefsByIndex`, `XPLMGetDataRefInfo`, `XPLMIsDataRefGood`, `XPLMHasFeature` and `XPLM_MSG_DATAREFS_ADDED`. Bindgen only generates allowlisted items, though, so these functions, the plugin and aircraft functions (`XPLMGetNthAircraftModel` from `XPLMPlanes.h`, which the wrapper headers must now include), `XPLMDataRefInfo_t` and the new message constants all need adding to the allowlist.
 - Per-feature log levels (`[log_levels] key_write`, `lua_request`) are parsed by `parse_config_and_apply` and re-applied on reload.
 - Captures go to `Resources/plugins/xplane-uipc/capture/`, using timestamps formatted with `chrono` in `ipc_host`.
 - Every SDK call has to happen on X-Plane's main thread: plugin entry points, message handler, flight loop and menu handler.

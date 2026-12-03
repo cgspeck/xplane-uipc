@@ -28,4 +28,4 @@ None. Mapping resolution and the existing log levels behave as before.
 - **`xplane_uipc/src/menu.rs`**: "Dump Aircraft Datarefs" menu item.
 - **`xplane_uipc/config.toml`**, **README**: Document `[diagnostics]` and `dataref_lifecycle`.
 - New output directory `Resources/plugins/xplane-uipc/dataref-dumps/`, next to `capture/`.
-- `xplane_uipc` gains a `chrono` dependency for dump timestamps. `ipc_host` already uses it, so nothing new enters the workspace. The XPLM400 APIs are already in the generated bindings.
+- `xplane_uipc` gains a `chrono` dependency for dump timestamps. `ipc_host` already uses it, so nothing new enters the workspace. The SDK headers define the XPLM400 APIs, but bindgen only generates allowlisted items. **`xplane_uipc/build.rs`** and **`xplane_sdk.h`** therefore add them, `XPLMPlanes.h` and the new message constants to the allowlist.
