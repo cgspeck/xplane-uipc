@@ -435,7 +435,9 @@ pub fn find_load_and_resolve_mappings() -> Result<(), String> {
             mappings_path
         );
     }
-    let mappings = drop_user_area_offsets(drop_builtin_offsets(mapping_config.mappings));
+    let aircraft_dir = format!("{}Resources/plugins/xplane-uipc/aircraft", system_path);
+    let merged = merge_aircraft_layer(&system_path, &aircraft_dir, mapping_config.mappings);
+    let mappings = drop_user_area_offsets(drop_builtin_offsets(merged));
     let resolved_mappings: Vec<ResolvedMapping> =
         mappings.into_iter().map(ResolvedMapping::new).collect();
 
@@ -454,6 +456,96 @@ pub fn find_load_and_resolve_mappings() -> Result<(), String> {
     }
 
     Ok(())
+}
+
+/// Load the aircraft layers, choose one for the user aircraft and merge it
+/// into the default mappings, logging what was chosen and every fallback.
+fn merge_aircraft_layer(
+    system_path: &str,
+    aircraft_dir: &str,
+    default: Vec<uipc_mapping::DatarefMapping>,
+) -> Vec<uipc_mapping::DatarefMapping> {
+    let set = uipc_mapping::load_layers(aircraft_dir);
+    for e in &set.errors {
+        tracing::error!("Skipped aircraft layer: {}", e);
+    }
+    for layer in &set.layers {
+        for e in &layer.load_errors {
+            tracing::error!("Aircraft layer {}: {}", layer_file_label(layer), e);
+        }
+    }
+
+    let (_, acf_path) = aircraft::user_aircraft_model();
+    let acf = uipc_mapping::relative_acf_path(system_path, &acf_path);
+    let selected = uipc_mapping::select_layer(&set.layers, &acf);
+    if let Some(m) = &selected
+        && !m.also_matched.is_empty()
+    {
+        let others: Vec<String> = m.also_matched.iter().map(|l| layer_label(l)).collect();
+        tracing::warn!(
+            "Several aircraft layers match '{}': using {}; also matched: {}",
+            acf,
+            layer_label(m.layer),
+            others.join(", ")
+        );
+    }
+
+    let layer = selected.as_ref().map(|m| m.layer);
+    let merged = uipc_mapping::merge(default, layer, |m| {
+        uipc_mapping::first_missing(m, dataref_exists, command_exists)
+    });
+
+    match layer {
+        Some(layer) => {
+            for f in &merged.fallbacks {
+                tracing::info!(
+                    "Offset {:#06x}: aircraft layer '{}' needs '{}', which isn't found; using the mappings.toml mapping",
+                    f.offset,
+                    layer.name,
+                    f.missing
+                );
+            }
+            tracing::info!(
+                "Aircraft '{}': using layer {}: {} offsets from the layer, {} from mappings.toml, {} fell back",
+                acf,
+                layer_label(layer),
+                merged.from_layer,
+                merged.from_default,
+                merged.fallbacks.len()
+            );
+        }
+        None => tracing::info!(
+            "Aircraft '{}': no aircraft layer matches ({} loaded); using mappings.toml only",
+            acf,
+            set.layers.len()
+        ),
+    }
+    merged.mappings
+}
+
+/// `'Zibo 737' (aircraft/zibo-737.toml)`.
+fn layer_label(layer: &uipc_mapping::AircraftLayer) -> String {
+    format!("'{}' ({})", layer.name, layer_file_label(layer))
+}
+
+fn layer_file_label(layer: &uipc_mapping::AircraftLayer) -> String {
+    let name = layer
+        .file
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    format!("aircraft/{}", name)
+}
+
+/// Whether X-Plane has a dataref of this name that a plugin currently
+/// provides. Orphaned datarefs aren't found. Doesn't log.
+fn dataref_exists(name: &str) -> bool {
+    std::ffi::CString::new(name).is_ok_and(|c| !unsafe { XPLMFindDataRef(c.as_ptr()) }.is_null())
+}
+
+/// Whether X-Plane has a command of this name. Doesn't log.
+fn command_exists(name: &str) -> bool {
+    std::ffi::CString::new(name).is_ok_and(|c| !unsafe { XPLMFindCommand(c.as_ptr()) }.is_null())
 }
 
 fn get_system_path() -> String {
