@@ -32,7 +32,7 @@ fn print_help() {
 
 dist            builds application and copies assets to dist/ for packaging
 deploy          builds and deploys to X-Plane plugins directory
-mappings        deploys mappings from source  to X-Plane plugin director
+mappings        deploys mappings and aircraft layers from source to X-Plane plugin directory
 "
     )
 }
@@ -57,6 +57,24 @@ fn mappings() -> Result<(), DynError> {
     let dest_dir = PathBuf::from(r"C:\X-Plane 12\Resources\plugins\xplane-uipc");
     let src_mappings = project_root().join("xplane_uipc").join("mappings.toml");
     fs::copy(&src_mappings, dest_dir.join("mappings.toml"))?;
+    copy_aircraft_layers(&dest_dir.join("aircraft"))?;
+    Ok(())
+}
+
+/// Copy the aircraft layer files to `dest`, leaving out their test cases.
+fn copy_aircraft_layers(dest: &Path) -> Result<(), DynError> {
+    fs::create_dir_all(dest)?;
+    let src_dir = project_root().join("xplane_uipc").join("aircraft");
+    for entry in fs::read_dir(&src_dir)? {
+        let path = entry?.path();
+        let Some(name) = path.file_name().and_then(|n| n.to_str()) else {
+            continue;
+        };
+        if path.is_file() && name.ends_with(".toml") && !name.ends_with(".tests.toml") {
+            eprintln!("copying {} to {}", path.display(), dest.display());
+            fs::copy(&path, dest.join(name))?;
+        }
+    }
     Ok(())
 }
 
@@ -104,6 +122,7 @@ fn dist_binary() -> Result<(), DynError> {
     fs::copy(&src_readme, dist_dir().join("README.md"))?;
     let src_mappings = project_root().join("xplane_uipc").join("mappings.toml");
     fs::copy(&src_mappings, dist_dir().join("mappings.toml"))?;
+    copy_aircraft_layers(&dist_dir().join("aircraft"))?;
     let src_config = project_root().join("xplane_uipc").join("config.toml");
     fs::copy(&src_config, dist_dir().join("config.toml"))?;
     let expr_readme = project_root().join("uipc-expr").join("README-EXPR.md");
