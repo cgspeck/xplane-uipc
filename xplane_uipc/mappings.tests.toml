@@ -7,6 +7,12 @@
 # datarefs, or with write_exprs / write_commands. Every compound mapping needs
 # cases here, or the test fails naming the offset.
 #
+# Each aircraft layer aircraft/<name>.toml has its cases in
+# aircraft/<name>.tests.toml, in the same format, checked against that layer's
+# mappings only. A layer with a compound mapping and no case file fails, as
+# does a case file with no layer, or a layer that doesn't load cleanly.
+# Failures start with the file they're about.
+#
 # Every case has an offset, a name and a state. state sets the mapping's
 # datarefs by their names in mappings.toml. Names left out are 0, like an
 # unavailable dataref.
@@ -34,7 +40,7 @@
 #     name   = "write beacon only"
 #     write  = 2
 #     expect_datarefs = { Nav = 0, Bcn = 1, Land = 0, Taxi = 0, Strb = 0 }
-#     expect_commands = { "laminar/B738/toggle_switch/position_light_off" = 1, ... }
+#     expect_commands = { "sim/electrical/battery_all_toggle" = 1 }
 #
 # Coverage. For each compound mapping there must be:
 #   - a read case, and a write case if it's writable
@@ -50,9 +56,8 @@
 # unknown target or command is an error.
 
 # =============================================================================
-# LIGHTS 0x0D0C: 1=Nav, 2=Bcn, 4=Land, 8=Taxi, 16=Strobe, 128=Wing, 256=Logo
-# B738 commands: strobe/steady/off position switch, taxi on/off, and logo and
-# wing toggles that should only run when the light isn't already as requested.
+# LIGHTS 0x0D0C: 1=Nav, 2=Bcn, 4=Land, 8=Taxi, 16=Strobe. Aircraft layers can
+# map more bits (wing and logo for the Zibo: aircraft/zibo-737.tests.toml).
 # =============================================================================
 
 [[case]]
@@ -86,133 +91,83 @@ expect = 8
 
 [[case]]
 offset = 0x0D0C
-name   = "B738 taxi switch on, generic taxi off"
-state  = { B738TaxiSwitch = 2 }
-expect = 8
-
-[[case]]
-offset = 0x0D0C
 name   = "strobe only"
 state  = { Strb = 1 }
 expect = 16
 
 [[case]]
 offset = 0x0D0C
-name   = "wing only"
-state  = { Wing = 1 }
-expect = 128
-
-[[case]]
-offset = 0x0D0C
-name   = "logo only"
-state  = { Logo = 1 }
-expect = 256
-
-[[case]]
-offset = 0x0D0C
 name   = "all on"
-state  = { Nav = 1, Bcn = 1, Land = 1, Taxi = 1, Strb = 1, Wing = 1, Logo = 1 }
-expect = 415
+state  = { Nav = 1, Bcn = 1, Land = 1, Taxi = 1, Strb = 1 }
+expect = 31
 
 [[case]]
 offset = 0x0D0C
 name   = "all on except beacon"
-state  = { Nav = 1, Land = 1, Taxi = 1, Strb = 1, Wing = 1, Logo = 1 }
-expect = 413
+state  = { Nav = 1, Land = 1, Taxi = 1, Strb = 1 }
+expect = 29
 
 [[case]]
 offset = 0x0D0C
-name   = "all on except taxi (B738 switch off too)"
-state  = { Nav = 1, Bcn = 1, Land = 1, Strb = 1, Wing = 1, Logo = 1 }
-expect = 407
+name   = "all on except taxi"
+state  = { Nav = 1, Bcn = 1, Land = 1, Strb = 1 }
+expect = 23
 
 [[case]]
 offset = 0x0D0C
 name   = "write all on from all off"
-write  = 415
+write  = 31
 expect_datarefs = { Nav = 1, Bcn = 1, Land = 1, Taxi = 1, Strb = 1 }
-expect_commands = { "laminar/B738/switch/logo_light_toggle" = 1, "laminar/B738/switch/wing_light_toggle" = 1, "laminar/B738/toggle_switch/position_light_strobe" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_on" = 1 }
 
 [[case]]
 offset = 0x0D0C
 name   = "write all off from all on"
-state  = { Nav = 1, Bcn = 1, Land = 1, Taxi = 1, Strb = 1, Wing = 1, Logo = 1 }
+state  = { Nav = 1, Bcn = 1, Land = 1, Taxi = 1, Strb = 1 }
 write  = 0
 expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/switch/logo_light_toggle" = 1, "laminar/B738/switch/wing_light_toggle" = 1, "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
 
 [[case]]
 offset = 0x0D0C
-name   = "write nav only (steady position lights)"
+name   = "write nav only"
 write  = 1
 expect_datarefs = { Nav = 1, Bcn = 0, Land = 0, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/toggle_switch/position_light_steady" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
 
 [[case]]
 offset = 0x0D0C
 name   = "write beacon only"
 write  = 2
 expect_datarefs = { Nav = 0, Bcn = 1, Land = 0, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
 
 [[case]]
 offset = 0x0D0C
 name   = "write landing only"
 write  = 4
 expect_datarefs = { Nav = 0, Bcn = 0, Land = 1, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
 
 [[case]]
 offset = 0x0D0C
 name   = "write taxi only"
 write  = 8
 expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 1, Strb = 0 }
-expect_commands = { "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_on" = 1 }
 
 [[case]]
 offset = 0x0D0C
-name   = "write strobe and nav (strobe position wins)"
-write  = 17
-expect_datarefs = { Nav = 1, Bcn = 0, Land = 0, Taxi = 0, Strb = 1 }
-expect_commands = { "laminar/B738/toggle_switch/position_light_strobe" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
+name   = "write strobe only"
+write  = 16
+expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 0, Strb = 1 }
 
 [[case]]
 offset = 0x0D0C
-name   = "write wing on from off"
-write  = 128
-expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/switch/wing_light_toggle" = 1, "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
-
-[[case]]
-offset = 0x0D0C
-name   = "write logo on from off"
-write  = 256
-expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/switch/logo_light_toggle" = 1, "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
-
-[[case]]
-offset = 0x0D0C
-name   = "write beacon off, everything else stays on (no logo/wing toggles)"
-state  = { Nav = 1, Bcn = 1, Land = 1, Taxi = 1, Strb = 1, Wing = 1, Logo = 1 }
-write  = 413
+name   = "write beacon off, everything else stays on"
+state  = { Nav = 1, Bcn = 1, Land = 1, Taxi = 1, Strb = 1 }
+write  = 29
 expect_datarefs = { Nav = 1, Bcn = 0, Land = 1, Taxi = 1, Strb = 1 }
-expect_commands = { "laminar/B738/toggle_switch/position_light_strobe" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_on" = 1 }
 
 [[case]]
 offset = 0x0D0C
-name   = "write logo and wing off when on"
-state  = { Wing = 1, Logo = 1 }
-write  = 0
-expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/switch/logo_light_toggle" = 1, "laminar/B738/switch/wing_light_toggle" = 1, "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
-
-[[case]]
-offset = 0x0D0C
-name   = "write logo and wing on when already on (no toggles)"
-state  = { Wing = 1, Logo = 1 }
+name   = "write wing and logo bits: no effect without a layer"
 write  = 384
 expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 0, Strb = 0 }
-expect_commands = { "laminar/B738/toggle_switch/position_light_off" = 1, "laminar/B738/toggle_switch/taxi_light_brightness_off" = 1 }
 
 # =============================================================================
 # AVIONICS 0x2E80: reads the generic switch; each toggle runs only when its
@@ -262,7 +217,7 @@ expect_commands = { "sim/systems/avionics_toggle" = 1 }
 
 # =============================================================================
 # BATTERY 0x281C: Zibo OR generic. Generic and CitX toggles run only when the
-# generic state differs; the B738 switch moves on every write.
+# generic state differs. The Zibo layer adds its battery switch.
 # =============================================================================
 
 [[case]]
@@ -293,15 +248,15 @@ offset = 0x281C
 name   = "turn on from off"
 write  = 1
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1, "laminar/B738/switch/battery_dn" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
 
 [[case]]
 offset = 0x281C
-name   = "turn on when generic is on: B738 switch only"
+name   = "turn on when generic is on: nothing runs"
 state  = { Generic = 1 }
 write  = 1
 expect_datarefs = {}
-expect_commands = { "laminar/B738/switch/battery_dn" = 1 }
+expect_commands = {}
 
 [[case]]
 offset = 0x281C
@@ -309,18 +264,18 @@ name   = "turn off from on"
 state  = { Generic = 1, Zibo738 = 1 }
 write  = 0
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1, "laminar/B738/switch/battery_up" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
 
 [[case]]
 offset = 0x281C
-name   = "turn off when generic is off: B738 switch only"
+name   = "turn off when generic is off: nothing runs"
 write  = 0
 expect_datarefs = {}
-expect_commands = { "laminar/B738/switch/battery_up" = 1 }
+expect_commands = {}
 
 # =============================================================================
 # BATTERY 0x3102: Zibo OR generic. Generic and CitX toggles run only when the
-# generic state differs; the B738 switch moves on every write.
+# generic state differs. The Zibo layer adds its battery switch.
 # =============================================================================
 
 [[case]]
@@ -351,15 +306,15 @@ offset = 0x3102
 name   = "turn on from off"
 write  = 1
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1, "laminar/B738/switch/battery_dn" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
 
 [[case]]
 offset = 0x3102
-name   = "turn on when generic is on: B738 switch only"
+name   = "turn on when generic is on: nothing runs"
 state  = { Generic = 1 }
 write  = 1
 expect_datarefs = {}
-expect_commands = { "laminar/B738/switch/battery_dn" = 1 }
+expect_commands = {}
 
 [[case]]
 offset = 0x3102
@@ -367,14 +322,14 @@ name   = "turn off from on"
 state  = { Generic = 1, Zibo738 = 1 }
 write  = 0
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1, "laminar/B738/switch/battery_up" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
 
 [[case]]
 offset = 0x3102
-name   = "turn off when generic is off: B738 switch only"
+name   = "turn off when generic is off: nothing runs"
 write  = 0
 expect_datarefs = {}
-expect_commands = { "laminar/B738/switch/battery_up" = 1 }
+expect_commands = {}
 
 # =============================================================================
 # TIME 0x0238-0x023C: each write changes one field of zulu_time_sec (Z) and
@@ -474,69 +429,6 @@ name   = "Zulu minute keeps hour and seconds"
 state  = { M = 34, Z = 45296.5, UseSys = 1 }
 write  = 50
 expect_datarefs = { Z = 46256.5, UseSys = 0 }
-
-# =============================================================================
-# DOORS 0x3367: 1 = L1 or L2, 8 = R1 or R2, 32 = forward or aft cargo.
-# =============================================================================
-
-[[case]]
-offset = 0x3367
-name   = "all closed"
-expect = 0
-
-[[case]]
-offset = 0x3367
-name   = "L1"
-state  = { 738_L1 = 1 }
-expect = 1
-
-[[case]]
-offset = 0x3367
-name   = "L2"
-state  = { 738_L2 = 1 }
-expect = 1
-
-[[case]]
-offset = 0x3367
-name   = "L1 and L2 share a bit"
-state  = { 738_L1 = 1, 738_L2 = 1 }
-expect = 1
-
-[[case]]
-offset = 0x3367
-name   = "R1"
-state  = { 738_R1 = 1 }
-expect = 8
-
-[[case]]
-offset = 0x3367
-name   = "R2"
-state  = { 738_R2 = 1 }
-expect = 8
-
-[[case]]
-offset = 0x3367
-name   = "forward cargo"
-state  = { 738_FwdCgo = 1 }
-expect = 32
-
-[[case]]
-offset = 0x3367
-name   = "aft cargo"
-state  = { 738_AftCgo = 1 }
-expect = 32
-
-[[case]]
-offset = 0x3367
-name   = "all open"
-state  = { 738_L1 = 1, 738_L2 = 1, 738_R1 = 1, 738_R2 = 1, 738_FwdCgo = 1, 738_AftCgo = 1 }
-expect = 41
-
-[[case]]
-offset = 0x3367
-name   = "all open except cargo"
-state  = { 738_L1 = 1, 738_L2 = 1, 738_R1 = 1, 738_R2 = 1 }
-expect = 9
 
 # =============================================================================
 # PUSHBACK 0x31F0: 3 = off, 0 = pushing back (BetterPushback or X-Plane tug).
