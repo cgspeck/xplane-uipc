@@ -79,3 +79,31 @@ fn zibo_layer_is_chosen_for_the_zibo() {
         .is_none()
     );
 }
+
+/// The example layer in the README's "Aircraft layers" section loads and
+/// matches the path its comment implies.
+#[test]
+fn readme_example_layer_loads() {
+    let readme = std::fs::read_to_string(xplane_uipc_dir().join("../README.md")).unwrap();
+    let readme = readme.replace("\r\n", "\n");
+    let example = readme
+        .split("```toml\n")
+        .skip(1)
+        .filter_map(|block| block.split("```").next())
+        .find(|block| block.contains("[aircraft]"))
+        .expect("README has a toml block with an [aircraft] table");
+    let path = std::env::temp_dir().join(format!("readme_layer_{}.toml", std::process::id()));
+    std::fs::write(&path, example).unwrap();
+    let layer = load_layer(&path);
+    let _ = std::fs::remove_file(&path);
+    let layer = layer.unwrap();
+    assert!(layer.load_errors.is_empty(), "{:?}", layer.load_errors);
+    assert_eq!(layer.name, "My Aircraft");
+    assert_eq!(layer.mappings.len(), 1);
+    assert!(layer.regex.is_match("Aircraft/My Aircraft/my_plane.acf"));
+    assert!(
+        !layer
+            .regex
+            .is_match("Aircraft/My Aircraft/my_plane_old.acf")
+    );
+}
