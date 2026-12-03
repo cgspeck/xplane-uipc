@@ -20,6 +20,7 @@ use ipc_host::{IpcCommands, create_ipc_window_and_run};
 use tracing_subscriber::filter::LevelFilter;
 use tracing_subscriber::{Registry, fmt, layer::SubscriberExt, reload, util::SubscriberInitExt};
 pub mod about_window;
+mod aircraft;
 mod diagnostics;
 pub mod menu;
 mod plugin_state;
