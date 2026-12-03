@@ -96,8 +96,20 @@ It's also late. It arrives 0.7–13 s after the first tick, as one batch per air
 - **File names use local time with a `Z` suffix**, while `uipc.log` timestamps are UTC. In this session the two differ by 11 hours. The format was copied from capture (`ipc_host/src/lib.rs:189`), which has the same problem. **Fixed:** both now use UTC, through one helper, `ipc_host::capture::file_timestamp`.
 - **The sim's elapsed time stands still during loading.** The unloaded, loaded and livery-loaded lines of one switch all show the same elapsed value, so only the `uipc.log` timestamps show the real timing.
 
-## Not verified
+## Follow-up run (after the fixes)
 
-- **Task 3.3:** a dump into a read-only directory, which should log an error without stopping the sim. This wasn't tried.
+A third session (`additional test/` in the repo root: MD-82 cold start, Zibo, C172, PA-18, a failed write and a capture) checked the fixes and task 3.3.
+
+- **Schedule:**
+  - Each `T+<n>s` dump ran at n seconds after the first frame, within 0.06 s, including the Zibo, which took 47 s to load. The summaries give both times, e.g. `'T+10s' at 10.05s after the first frame (57.35s after aircraft load)`.
+  - `T+1s` sometimes ran 2–4 s late, because the first frames after a load take several seconds each. It ran on the first tick it was due, as the spec says.
+- **Restart:** switching from the C172 to the PA-18 cancelled the C172's remaining dumps, and the PA-18 got its own `msg` dump and a fresh `T+0s`.
+  - The C172's `T+5s` was due about 2 s before its unload but wasn't written. This is most likely because no flight-loop tick ran while the aircraft-selection screen was open. Run 2 shows the same gap before each switch.
+- **UTC names:** dump and capture file names now match the UTC times in `uipc.log` to the millisecond. For example, the log line at `11:38:05.170Z` goes with the capture file `2026-12-03T11-38-05.170Z.bin`.
+- **Task 3.3:**
+  - With a file put where the `dataref-dumps` folder should be, a manual dump logged `ERROR Failed to write dataref dump …: Cannot create a file when that file already exists. (os error 183)`, and the sim kept running.
+  - After the folder was put back, the next manual dump succeeded. Its diff ran against the last successful dump, as it should: a failed dump doesn't replace the previous snapshot.
+
+## Other checks
 
 Task 4.2's AI-aircraft check passed: AI aircraft were present during run 2, and the log has lifecycle and identity lines only for user-aircraft loads.

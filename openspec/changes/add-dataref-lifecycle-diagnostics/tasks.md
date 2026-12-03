@@ -18,7 +18,7 @@
 
 - [x] 3.1 Enumerate datarefs (`XPLMCountDataRefs`, `XPLMGetDataRefsByIndex`, `XPLMGetDataRefInfo`, `XPLMIsDataRefGood`, `XPLMGetDataRefTypes`) into `RefRecord`s, read values by type per the design, and build the plugin `id → name` map from `XPLMCountPlugins` / `XPLMGetNthPlugin` / `XPLMGetPluginInfo`. Verify with clippy, and by a manual dump in the sim producing rows with names, owners and values
 - [x] 3.2 Look up the sim owner from `sim/time/total_running_time_sec` at startup and log it. Verify that the startup log line shows the owner ID
-- [ ] 3.3 Implement `dump(label)`: create `Resources/plugins/xplane-uipc/dataref-dumps/` if needed, write the file, keep the previous snapshot in `DiagState`, log the summary line with the duration, and log an error without panicking on I/O failure. Verify that a dump into a read-only directory logs an error and the sim keeps running
+- [x] 3.3 Implement `dump(label)`: create `Resources/plugins/xplane-uipc/dataref-dumps/` if needed, write the file, keep the previous snapshot in `DiagState`, log the summary line with the duration, and log an error without panicking on I/O failure. Verify that a dump into a read-only directory logs an error and the sim keeps running
 - [x] 3.4 Read aircraft identity (`XPLMGetNthAircraftModel(0)`, `acf_ui_name`, `acf_ICAO`, `acf_descrip`, `acf_author`, with `-` for unreadable fields). Verify that the identity line appears for the Zibo and the Toliss
 
 ## 4. Plugin wiring
