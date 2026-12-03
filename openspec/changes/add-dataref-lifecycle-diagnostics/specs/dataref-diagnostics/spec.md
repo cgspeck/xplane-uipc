@@ -80,7 +80,7 @@ The value column SHALL hold an int, float or double dataref's scalar value. For 
 
 ### Requirement: Dataref dump location and naming
 
-Dumps SHALL be written to `Resources/plugins/xplane-uipc/dataref-dumps/`, which SHALL be created if it doesn't exist. Each file SHALL be named `<timestamp>_<acf>_<label>.tsv`. The timestamp uses the capture file format. `<acf>` is the user plane's `.acf` file name without extension. `<label>` is `manual`, `msg` or `T+<n>s`. A dump that can't be written SHALL log an error and SHALL NOT affect the simulator.
+Dumps SHALL be written to `Resources/plugins/xplane-uipc/dataref-dumps/`, which SHALL be created if it doesn't exist. Each file SHALL be named `<timestamp>_<acf>_<label>.tsv`. The timestamp is UTC, in the capture file format. `<acf>` is the user plane's `.acf` file name without extension. `<label>` is `manual`, `msg` or `T+<n>s`. A dump that can't be written SHALL log an error and SHALL NOT affect the simulator.
 
 #### Scenario: Scheduled dump file name
 - **WHEN** the 5-second scheduled dump runs after the Toliss A321 (`a321.acf`) is loaded

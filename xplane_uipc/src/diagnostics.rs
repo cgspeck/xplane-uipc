@@ -608,9 +608,7 @@ pub fn dump(label: &str, timing: Option<DumpTiming>) {
         .collect();
 
     let dir = dumps_dir();
-    let timestamp = chrono::Local::now()
-        .format("%Y-%m-%dT%H-%M-%S.%3fZ")
-        .to_string();
+    let timestamp = ipc_host::capture::file_timestamp(chrono::Utc::now());
     let path = dir.join(dump_file_name(
         &timestamp,
         acf_stem(&aircraft_file()),

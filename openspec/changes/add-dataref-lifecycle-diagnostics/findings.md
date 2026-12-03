@@ -93,7 +93,7 @@ It's also late. It arrives 0.7–13 s after the first tick, as one batch per air
 ## Problems found in the diagnostics
 
 - **Delays are measured from `PLANE_LOADED`, as the spec says, but loading takes 17–92 s.** Every delay shorter than the load time falls due at once, so those dumps are written on consecutive ticks right after `T+0s`. In the Zibo cold start, `T+1s` to `T+30s` were all taken within 9 s of the first tick. The conclusions above still hold, because the `T+60s` and `T+90s` dumps and the run 1 manual dump cover 44–90 s after the first tick. **Fixed:** delays now count from the first tick, and the summary gives the time since both the first tick and the message.
-- **File names use local time with a `Z` suffix**, while `uipc.log` timestamps are UTC. In this session the two differ by 11 hours. The format was copied from capture (`ipc_host/src/lib.rs:189`), which has the same problem.
+- **File names use local time with a `Z` suffix**, while `uipc.log` timestamps are UTC. In this session the two differ by 11 hours. The format was copied from capture (`ipc_host/src/lib.rs:189`), which has the same problem. **Fixed:** both now use UTC, through one helper, `ipc_host::capture::file_timestamp`.
 - **The sim's elapsed time stands still during loading.** The unloaded, loaded and livery-loaded lines of one switch all show the same elapsed value, so only the `uipc.log` timestamps show the real timing.
 
 ## Not verified
