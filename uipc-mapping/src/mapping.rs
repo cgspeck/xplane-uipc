@@ -96,6 +96,34 @@ pub struct DatarefMapping {
     pub writable: bool,
 }
 
+impl DatarefMapping {
+    /// The datarefs the mapping reads or writes, without any `[N]` index,
+    /// sorted and without repeats. Empty for static mappings.
+    pub fn dataref_paths(&self) -> Vec<&str> {
+        let mut paths: Vec<&str> = match &self.source {
+            MappingSource::Simple { dataref_path, .. } => vec![dataref_path.as_str()],
+            MappingSource::Expr { datarefs, .. } => {
+                datarefs.values().map(|(path, _)| path.as_str()).collect()
+            }
+            MappingSource::Static { .. } | MappingSource::StaticStr { .. } => Vec::new(),
+        };
+        paths.sort_unstable();
+        paths.dedup();
+        paths
+    }
+
+    /// The commands a write to the mapping can run (its `write_commands`),
+    /// sorted.
+    pub fn command_paths(&self) -> Vec<&str> {
+        match &self.source {
+            MappingSource::Expr { write_commands, .. } => {
+                write_commands.keys().map(String::as_str).collect()
+            }
+            _ => Vec::new(),
+        }
+    }
+}
+
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct RawMapping {
