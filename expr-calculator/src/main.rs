@@ -106,7 +106,7 @@ fn main() {
                 }
                 Err(_) => println!("Unable to parse expression"),
             },
-            Ok(Signal::CtrlD) | Ok(Signal::CtrlC) => {
+            Ok(Signal::CtrlD) | Ok(Signal::CtrlC(_)) => {
                 println!("\nAborted!");
                 break;
             }
