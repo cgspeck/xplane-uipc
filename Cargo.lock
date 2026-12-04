@@ -591,7 +591,6 @@ dependencies = [
 name = "expr-calculator"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "reedline",
  "uipc-expr",
 ]
