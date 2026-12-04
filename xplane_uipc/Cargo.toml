@@ -23,4 +23,10 @@ chrono = "0.4"
 
 [build-dependencies]
 bindgen = "0.73"
+# bindgen's own syn requirement (">=2, <4") is wide enough that `cargo update`
+# can resolve it to a syn 2.x that's incompatible with prettyplease's syn 3.x,
+# which bindgen then fails to compile against. This caret requirement
+# (>=3.0.10, <4.0.0) intersects with bindgen's range to rule out syn 2.x
+# while still allowing patch/minor bumps.
+syn = "3.0.10"
 vergen-git2 = { version = "10.0", features = ["build", "cargo", "rustc", "si"] }

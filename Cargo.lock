@@ -2681,6 +2681,7 @@ dependencies = [
  "ctrlc",
  "ipc_host",
  "serde",
+ "syn 3.0.10",
  "toml",
  "tracing",
  "tracing-subscriber",
