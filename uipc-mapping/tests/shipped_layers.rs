@@ -138,3 +138,38 @@ fn default_mappings_name_no_citation_x_datarefs_or_commands() {
         }
     }
 }
+
+/// mappings.toml stays generic: aircraft-specific names, datarefs and
+/// values belong in aircraft layers, including in comments and formulas.
+#[test]
+fn default_mappings_mention_no_specific_aircraft() {
+    let text = std::fs::read_to_string(xplane_uipc_dir().join("mappings.toml")).unwrap();
+    let lower = text.to_lowercase();
+    for word in ["zibo", "b738", "737u", "citx", "qantas", "vh-vyd"] {
+        let lines: Vec<usize> = lower
+            .lines()
+            .enumerate()
+            .filter(|(_, l)| l.contains(word))
+            .map(|(i, _)| i + 1)
+            .collect();
+        assert!(
+            lines.is_empty(),
+            "mappings.toml mentions '{}' on lines {:?}",
+            word,
+            lines
+        );
+    }
+}
+
+/// Each shipped layer sets the aircraft title.
+#[test]
+fn shipped_layers_set_the_aircraft_title() {
+    let set = load_layers(xplane_uipc_dir().join("aircraft"));
+    for layer in &set.layers {
+        assert!(
+            layer.mappings.iter().any(|m| m.offset == 0x3D00),
+            "{} doesn't set the title (0x3D00)",
+            layer.file.display()
+        );
+    }
+}
