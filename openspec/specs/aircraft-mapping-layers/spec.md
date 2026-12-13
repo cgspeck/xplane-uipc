@@ -1,10 +1,10 @@
-# Spec Delta
+# aircraft-mapping-layers Specification
 
 ## Purpose
 
 Per-aircraft mapping files that override `mappings.toml` offset by offset for the aircraft they match, falling back to the default mapping for any offset whose aircraft-specific datarefs or commands aren't available.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: Aircraft layer files
 
@@ -109,7 +109,7 @@ Each resolution SHALL log at info level the `.acf` path it matched, the layer us
 
 ### Requirement: Zibo 737 layer
 
-A layer `aircraft/zibo-737.toml` SHALL ship, matching the Zibo 737's `.acf` path but not the Laminar 737's. It SHALL map `0x0D0C`, `0x281C`, `0x3102` and `0x3367` as `mappings.toml` mapped them before this change, without the Citation X terms. The default mappings for those offsets SHALL no longer name Zibo datarefs or commands, and `0x3367` SHALL be removed from `mappings.toml`.
+A layer `aircraft/zibo-737.toml` SHALL ship, matching the Zibo 737's `.acf` path but not the Laminar 737's. It SHALL map `0x0D0C`, `0x281C`, `0x3102` and `0x3367` as `mappings.toml` mapped them before this change, without the Citation X terms, and SHALL set the aircraft identity offsets `0x3D00`, `0x3500`, `0x3160`, `0x313C`, `0x2480` and `0x3148` to the values `mappings.toml` served before this change. The default mappings for those offsets SHALL no longer name Zibo datarefs or commands, and `0x3367` SHALL be removed from `mappings.toml`.
 
 #### Scenario: Zibo behaviour kept
 - **GIVEN** the Zibo is loaded
@@ -124,3 +124,36 @@ A layer `aircraft/zibo-737.toml` SHALL ship, matching the Zibo 737's `.acf` path
 - **GIVEN** an aircraft with no layer and `sim/cockpit2/switches/taxi_light_on = 1`
 - **WHEN** a client reads `0x0D0C`
 - **THEN** bit `8` is set, as it was before this change when no Zibo dataref was found
+
+### Requirement: Citation X layer
+
+A layer `aircraft/cessna-citation-x.toml` SHALL ship, matching the Laminar Research Cessna Citation X's `.acf` path. It SHALL map `0x2E80`, `0x281C` and `0x3102` with both the generic X-Plane command and the Citation X command (`laminar/CitX/...`), each run only when its state differs from the request, and SHALL set the title `0x3D00`, ATC model `0x3500` and ATC type `0x3160`. The default mappings for `0x2E80`, `0x281C` and `0x3102` SHALL run only the generic commands.
+
+#### Scenario: Citation X selected
+- **GIVEN** the user aircraft is `Aircraft/Laminar Research/Cessna Citation X/Cessna_CitationX.acf`
+- **WHEN** mappings are resolved
+- **THEN** the Citation X layer is used, and no other layer matches
+
+#### Scenario: Citation X avionics
+- **GIVEN** the Citation X is loaded with its generic and Citation X avionics both off
+- **WHEN** a client writes `1` to `0x2E80`
+- **THEN** `sim/systems/avionics_toggle` and `laminar/CitX/electrical/cmd_avionics_toggle` each run once
+
+#### Scenario: Other aircraft don't run Citation X commands
+- **GIVEN** an aircraft with no layer
+- **WHEN** a client writes `0x281C`
+- **THEN** only `sim/electrical/battery_all_toggle` can run
+
+### Requirement: Generic default mappings
+
+`mappings.toml` SHALL name no aircraft-specific dataref, command or value, including in comments and expressions: aircraft-specific mappings live in aircraft layers. The aircraft identity offsets SHALL have generic defaults: the title `0x3D00`, ATC model `0x3500` and tail number `0x313C` read the user aircraft's `sim/aircraft/view/acf_ui_name`, `acf_ICAO` and `acf_tailnum`, and the livery `0x2480`, ATC type `0x3160` and airline `0x3148` are `Unknown`. Every shipped layer SHALL set the title `0x3D00`.
+
+#### Scenario: Title of an aircraft without a layer
+- **GIVEN** the C172 is loaded and no layer matches it
+- **WHEN** a client reads `0x3D00`
+- **THEN** it gets the aircraft's UI name from `acf_ui_name`, not a Zibo title
+
+#### Scenario: Aircraft-specific text in the defaults
+- **GIVEN** `mappings.toml` mentions `zibo`, `b738`, `737u`, `citx`, `qantas` or `VH-VYD` in any case, even in a comment
+- **WHEN** the `uipc-mapping` tests run
+- **THEN** a test fails naming the word and its lines

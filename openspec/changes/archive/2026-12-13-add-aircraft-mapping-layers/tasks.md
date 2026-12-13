@@ -66,7 +66,7 @@
 ## 6. Integration
 
 - [x] 6.1 Run the AGENTS.md gate: `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test`, `cargo xtask dist`. Verify that all of them pass.
-- [ ] 6.2 Deploy and run in X-Plane: cold start in the Zibo, then switch to the Toliss A320, then the C172, then back to the Zibo. Verify:
+- [x] 6.2 Deploy and run in X-Plane: cold start in the Zibo, then switch to the Toliss A320, then the C172, then back to the Zibo. Verify:
   - The Zibo loads log the Zibo layer with no fallbacks.
   - The other aircraft log no `laminar/B738` or `737u` not-found warnings.
   - FSInterrogate (or SLC) reads the lights `0x0D0C` and doors `0x3367` on the Zibo as before.
