@@ -57,7 +57,7 @@
 
 # =============================================================================
 # LIGHTS 0x0D0C: 1=Nav, 2=Bcn, 4=Land, 8=Taxi, 16=Strobe. Aircraft layers can
-# map more bits (wing and logo for the Zibo: aircraft/zibo-737.tests.toml).
+# map more bits, such as wing and logo.
 # =============================================================================
 
 [[case]]
@@ -216,8 +216,8 @@ expect_datarefs = {}
 expect_commands = { "sim/systems/avionics_toggle" = 1 }
 
 # =============================================================================
-# BATTERY 0x281C: Zibo OR generic. Generic and CitX toggles run only when the
-# generic state differs. The Zibo layer adds its battery switch.
+# BATTERY 0x281C: the generic battery. Generic and CitX toggles run
+# only when the generic state differs.
 # =============================================================================
 
 [[case]]
@@ -227,20 +227,8 @@ expect = 0
 
 [[case]]
 offset = 0x281C
-name   = "Zibo only"
-state  = { Zibo738 = 1 }
-expect = 1
-
-[[case]]
-offset = 0x281C
 name   = "generic only"
 state  = { Generic = 1 }
-expect = 1
-
-[[case]]
-offset = 0x281C
-name   = "both"
-state  = { Zibo738 = 1, Generic = 1 }
 expect = 1
 
 [[case]]
@@ -261,7 +249,7 @@ expect_commands = {}
 [[case]]
 offset = 0x281C
 name   = "turn off from on"
-state  = { Generic = 1, Zibo738 = 1 }
+state  = { Generic = 1 }
 write  = 0
 expect_datarefs = {}
 expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
@@ -274,8 +262,8 @@ expect_datarefs = {}
 expect_commands = {}
 
 # =============================================================================
-# BATTERY 0x3102: Zibo OR generic. Generic and CitX toggles run only when the
-# generic state differs. The Zibo layer adds its battery switch.
+# BATTERY 0x3102: the generic battery. Generic and CitX toggles run
+# only when the generic state differs.
 # =============================================================================
 
 [[case]]
@@ -285,20 +273,8 @@ expect = 0
 
 [[case]]
 offset = 0x3102
-name   = "Zibo only"
-state  = { Zibo738 = 1 }
-expect = 1
-
-[[case]]
-offset = 0x3102
 name   = "generic only"
 state  = { Generic = 1 }
-expect = 1
-
-[[case]]
-offset = 0x3102
-name   = "both"
-state  = { Zibo738 = 1, Generic = 1 }
 expect = 1
 
 [[case]]
@@ -319,7 +295,7 @@ expect_commands = {}
 [[case]]
 offset = 0x3102
 name   = "turn off from on"
-state  = { Generic = 1, Zibo738 = 1 }
+state  = { Generic = 1 }
 write  = 0
 expect_datarefs = {}
 expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }

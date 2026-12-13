@@ -308,30 +308,24 @@ write_commands = {
 }
 
 [[mapping]]
-offset      = 0x281C  # Battery master on, problematic, because generic always seems to be on
+offset      = 0x281C  # Battery master on
 fsuipc_type = "u32"
-datarefs = {
-    "Zibo738" = "sim/cockpit2/electrical/battery_on[1]",
-    "Generic" = "sim/cockpit/electrical/battery_on",
-}
-expr = "$Zibo738 $Generic |"
+datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
+expr        = "$Generic"
 writable    = true
-# The toggle runs once, only when the requested state differs from $ZBat.
+# Each toggle runs once, only when the requested state differs from $Generic.
 write_commands = {
     "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
     "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
 }
 
 [[mapping]]
-offset      = 0x3102  # ELECTRICAL MASTER BATTERY, problematic, because generic always seems to be on, should be writable
+offset      = 0x3102  # ELECTRICAL MASTER BATTERY
 fsuipc_type = "u8"
-datarefs = {
-    "Zibo738" = "sim/cockpit2/electrical/battery_on[1]",
-    "Generic" = "sim/cockpit/electrical/battery_on",
-}
-expr = "$Zibo738 $Generic |"
+datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
+expr        = "$Generic"
 writable    = true
-# The toggle runs once, only when the requested state differs from $ZBat.
+# Each toggle runs once, only when the requested state differs from $Generic.
 write_commands = {
     "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
     "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
@@ -371,7 +365,7 @@ scale       = 625.0
 # 0x0D0C  (u16)  rw
 # =============================================================================
 # 1=Nav, 2=Bcn, 4=Land, 8=Taxi, 16=Strobe, 32=Panel, 64=Recognition, 128=Wing, 256=Logo, 512=Cabin (see also $0280, $0281 and $028C)
-# Aircraft layers can map more of these, e.g. wing and logo in aircraft/zibo-737.toml.
+# Aircraft layers (aircraft/*.toml) can map more of these bits, such as wing and logo.
 [[mapping]]
 offset      = 0x0D0C
 fsuipc_type = "u16"
@@ -575,7 +569,7 @@ fsuipc_type = "i16"
 dataref     = "sim/flightmodel/engine/ENGN_N1_[3]"
 scale       = 163.84
 
-# Doors (0x3367) are mapped per aircraft, e.g. in aircraft/zibo-737.toml.
+# Doors (0x3367) are mapped per aircraft, in aircraft layers (aircraft/*.toml).
 
 [[mapping]]
 offset = 0x341d
