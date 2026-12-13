@@ -125,42 +125,45 @@
 # =============================================================================
 
 
-# customise below and reload mappings for your flight
+# Aircraft identity. These generic defaults come from the user aircraft's
+# .acf where X-Plane provides it, and are "Unknown" otherwise. Aircraft layers
+# (aircraft/*.toml) set their own values: customise them there and reload
+# mappings for your flight.
 
 [[mapping]]
 offset = 0x3500  # Aircraft ATC model name
 fsuipc_type = "string"
-static_value_str = "737"
+dataref = "sim/aircraft/view/acf_ICAO"
 size = 24
 
 [[mapping]]
 offset = 0x3d00  # Aircraft title
 fsuipc_type = "string"
-static_value_str = "ZiboMod Boeing 737-800"
+dataref = "sim/aircraft/view/acf_ui_name"
 size = 256
 
 [[mapping]]
 offset = 0x313c  # ATC ID / tail number
 fsuipc_type = "string"
-static_value_str = "VH-VYD"
+dataref = "sim/aircraft/view/acf_tailnum"
 size = 12
 
 [[mapping]]
 offset = 0x2480  # Livery name - mentioned in downloaded FSUIPC changelong
 fsuipc_type = "string"
-static_value_str = "Qantas Airways (VH-VYD)"
+static_value_str = "Unknown"
 size = 128
 
 [[mapping]]
 offset = 0x3160  # ATC type
 fsuipc_type = "string"
-static_value_str = "Boeing"
+static_value_str = "Unknown"
 size = 24
 
 [[mapping]]
 offset = 0x3148  # ATC Airline
 fsuipc_type = "string"
-static_value_str = "Qantas"
+static_value_str = "Unknown"
 size = 24
 
 # required for handshake - versions etc

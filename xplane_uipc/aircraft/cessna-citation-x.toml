@@ -10,6 +10,30 @@
 name  = "Cessna Citation X"
 match = '(?i)/Cessna Citation X/Cessna_CitationX\.acf$'
 
+# =============================================================================
+# IDENTITY
+# =============================================================================
+# Tail number, livery and airline come from mappings.toml. Customise for
+# your flight, then reload mappings.
+
+[[mapping]]
+offset = 0x3d00  # Aircraft title
+fsuipc_type = "string"
+static_value_str = "Cessna Citation X"
+size = 256
+
+[[mapping]]
+offset = 0x3500  # Aircraft ATC model name
+fsuipc_type = "string"
+static_value_str = "C750"
+size = 24
+
+[[mapping]]
+offset = 0x3160  # ATC type
+fsuipc_type = "string"
+static_value_str = "Cessna"
+size = 24
+
 [[mapping]]
 offset      = 0x2E80  # Avionics master switch
 fsuipc_type = "u32"
