@@ -107,3 +107,34 @@ fn readme_example_layer_loads() {
             .is_match("Aircraft/My Aircraft/my_plane_old.acf")
     );
 }
+
+#[test]
+fn citation_x_layer_is_chosen_for_the_citation_x() {
+    let set = load_layers(xplane_uipc_dir().join("aircraft"));
+    let m = select_layer(
+        &set.layers,
+        "Aircraft/Laminar Research/Cessna Citation X/Cessna_CitationX.acf",
+    )
+    .unwrap();
+    assert_eq!(m.layer.name, "Cessna Citation X");
+    assert!(m.also_matched.is_empty());
+    assert!(
+        select_layer(&set.layers, "Aircraft/B737-800X/b738.acf")
+            .is_some_and(|m| m.layer.name == "Zibo 737")
+    );
+}
+
+#[test]
+fn default_mappings_name_no_citation_x_datarefs_or_commands() {
+    let config = load_mappings(xplane_uipc_dir().join("mappings.toml")).unwrap();
+    for m in &config.mappings {
+        for name in m.dataref_paths().into_iter().chain(m.command_paths()) {
+            assert!(
+                !name.starts_with("laminar/CitX/"),
+                "offset 0x{:04X} names Citation X '{}'",
+                m.offset,
+                name
+            );
+        }
+    }
+}

@@ -296,16 +296,10 @@ write_exprs = {  # 4800 → armed (-0.5), 5620..16383 → 0..1
 [[mapping]]
 offset      = 0x2E80  # Avionics master switch; an expression mapping so it can also run add-on commands
 fsuipc_type = "u32"
-datarefs    = {
-    Av     = "sim/cockpit2/switches/avionics_power_on",
-    CitXAv = "laminar/CitX/electrical/avionics",
-}
+datarefs    = { Av = "sim/cockpit2/switches/avionics_power_on" }
 expr        = "$Av"
 writable    = true
-write_commands = {
-    "sim/systems/avionics_toggle"                 = "$value $Av !=",
-    "laminar/CitX/electrical/cmd_avionics_toggle" = "$value $CitXAv !=",
-}
+write_commands = { "sim/systems/avionics_toggle" = "$value $Av !=" }
 
 [[mapping]]
 offset      = 0x281C  # Battery master on
@@ -313,11 +307,8 @@ fsuipc_type = "u32"
 datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
 expr        = "$Generic"
 writable    = true
-# Each toggle runs once, only when the requested state differs from $Generic.
-write_commands = {
-    "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
-    "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
-}
+# The toggle runs once, only when the requested state differs from $Generic.
+write_commands = { "sim/electrical/battery_all_toggle" = "$value $Generic !=" }
 
 [[mapping]]
 offset      = 0x3102  # ELECTRICAL MASTER BATTERY
@@ -325,11 +316,8 @@ fsuipc_type = "u8"
 datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
 expr        = "$Generic"
 writable    = true
-# Each toggle runs once, only when the requested state differs from $Generic.
-write_commands = {
-    "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
-    "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
-}
+# The toggle runs once, only when the requested state differs from $Generic.
+write_commands = { "sim/electrical/battery_all_toggle" = "$value $Generic !=" }
 
 [[mapping]]
 offset      = 0x0366  # SIM ON GROUND

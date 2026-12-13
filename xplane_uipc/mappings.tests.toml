@@ -170,8 +170,8 @@ write  = 384
 expect_datarefs = { Nav = 0, Bcn = 0, Land = 0, Taxi = 0, Strb = 0 }
 
 # =============================================================================
-# AVIONICS 0x2E80: reads the generic switch; each toggle runs only when its
-# aircraft's state differs from the request.
+# AVIONICS 0x2E80: the generic switch. The toggle runs only when the switch
+# differs from the request.
 # =============================================================================
 
 [[case]]
@@ -187,37 +187,29 @@ expect = 1
 
 [[case]]
 offset = 0x2E80
-name   = "turn on from off: both toggles"
+name   = "turn on from off: toggle"
 write  = 1
 expect_datarefs = {}
-expect_commands = { "sim/systems/avionics_toggle" = 1, "laminar/CitX/electrical/cmd_avionics_toggle" = 1 }
+expect_commands = { "sim/systems/avionics_toggle" = 1 }
 
 [[case]]
 offset = 0x2E80
-name   = "turn on when already on: no toggles"
-state  = { Av = 1, CitXAv = 1 }
-write  = 1
-expect_datarefs = {}
-
-[[case]]
-offset = 0x2E80
-name   = "turn on when only CitX is off: CitX toggle only"
+name   = "turn on when already on: no toggle"
 state  = { Av = 1 }
 write  = 1
 expect_datarefs = {}
-expect_commands = { "laminar/CitX/electrical/cmd_avionics_toggle" = 1 }
 
 [[case]]
 offset = 0x2E80
-name   = "turn off when only generic is on: generic toggle only"
+name   = "turn off from on: toggle"
 state  = { Av = 1 }
 write  = 0
 expect_datarefs = {}
 expect_commands = { "sim/systems/avionics_toggle" = 1 }
 
 # =============================================================================
-# BATTERY 0x281C: the generic battery. Generic and CitX toggles run
-# only when the generic state differs.
+# BATTERY 0x281C: the generic battery. The toggle runs only when the
+# generic state differs.
 # =============================================================================
 
 [[case]]
@@ -236,7 +228,7 @@ offset = 0x281C
 name   = "turn on from off"
 write  = 1
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1 }
 
 [[case]]
 offset = 0x281C
@@ -252,7 +244,7 @@ name   = "turn off from on"
 state  = { Generic = 1 }
 write  = 0
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1 }
 
 [[case]]
 offset = 0x281C
@@ -262,8 +254,8 @@ expect_datarefs = {}
 expect_commands = {}
 
 # =============================================================================
-# BATTERY 0x3102: the generic battery. Generic and CitX toggles run
-# only when the generic state differs.
+# BATTERY 0x3102: the generic battery. The toggle runs only when the
+# generic state differs.
 # =============================================================================
 
 [[case]]
@@ -282,7 +274,7 @@ offset = 0x3102
 name   = "turn on from off"
 write  = 1
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1 }
 
 [[case]]
 offset = 0x3102
@@ -298,7 +290,7 @@ name   = "turn off from on"
 state  = { Generic = 1 }
 write  = 0
 expect_datarefs = {}
-expect_commands = { "sim/electrical/battery_all_toggle" = 1, "laminar/CitX/electrical/cmd_battery_left_toggle" = 1 }
+expect_commands = { "sim/electrical/battery_all_toggle" = 1 }
 
 [[case]]
 offset = 0x3102
