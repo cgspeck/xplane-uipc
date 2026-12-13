@@ -2164,6 +2164,7 @@ version = "0.1.0"
 name = "uipc-mapping"
 version = "0.1.0"
 dependencies = [
+ "regex",
  "serde",
  "toml",
  "uipc-expr",

@@ -7,3 +7,4 @@ edition = "2024"
 uipc-expr = { path = "../uipc-expr" }
 serde = { version = "1.0", features = ["derive"] }
 toml = "1.1"
+regex = "1"

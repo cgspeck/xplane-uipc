@@ -1,13 +1,17 @@
 //! Runs the cases in `xplane_uipc/mappings.tests.toml` against the shipped
-//! `mappings.toml`, and checks that every compound mapping (an expression
-//! mapping with two or more datarefs, or with writes) and each of its parts
-//! has a case. See the header of `mappings.tests.toml` for the case format.
+//! `mappings.toml`, and each aircraft layer `xplane_uipc/aircraft/<name>.toml`
+//! against `aircraft/<name>.tests.toml`. Checks that every compound mapping
+//! (an expression mapping with two or more datarefs, or with writes) and each
+//! of its parts has a case. See the header of `mappings.tests.toml` for the
+//! case format.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use uipc_mapping::{DatarefMapping, FsuipcType, MappingSource, eval_writes, load_mappings};
+use uipc_mapping::{
+    DatarefMapping, FsuipcType, MappingSource, eval_writes, load_layers, load_mappings,
+};
 
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -383,10 +387,79 @@ fn run(mappings: &[DatarefMapping], cases: &[Case]) -> Vec<String> {
     failures
 }
 
-fn parse_cases(text: &str) -> Vec<Case> {
+fn try_parse_cases(text: &str) -> Result<Vec<Case>, String> {
     toml::from_str::<CaseFile>(text)
-        .unwrap_or_else(|e| panic!("cannot parse cases: {}", e))
-        .cases
+        .map(|f| f.cases)
+        .map_err(|e| format!("cannot parse cases: {}", e))
+}
+
+fn parse_cases(text: &str) -> Vec<Case> {
+    try_parse_cases(text).unwrap_or_else(|e| panic!("{}", e))
+}
+
+const TESTS_SUFFIX: &str = ".tests.toml";
+
+/// Every failure for the aircraft layers in `dir`: each layer that doesn't
+/// load cleanly, each layer's cases run against its mappings (a missing case
+/// file counts as no cases), and each case file without a layer. Each
+/// failure starts with the file it's about.
+fn run_layers(dir: &Path) -> Vec<String> {
+    let set = load_layers(dir);
+    let mut failures: Vec<String> = set
+        .errors
+        .iter()
+        .map(|e| format!("layer not loaded: {}", e))
+        .collect();
+    for layer in &set.layers {
+        let stem = layer
+            .file
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let layer_file = format!("{}.toml", stem);
+        for e in &layer.load_errors {
+            failures.push(format!("{}: {}", layer_file, e));
+        }
+        let cases_file = format!("{}{}", stem, TESTS_SUFFIX);
+        let (cases, label) = match std::fs::read_to_string(dir.join(&cases_file)) {
+            Ok(text) => match try_parse_cases(&text) {
+                Ok(cases) => (cases, cases_file),
+                Err(e) => {
+                    failures.push(format!("{}: {}", cases_file, e));
+                    continue;
+                }
+            },
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                (Vec::new(), format!("{} (not found)", cases_file))
+            }
+            Err(e) => {
+                failures.push(format!("{}: cannot read: {}", cases_file, e));
+                continue;
+            }
+        };
+        failures.extend(
+            run(&layer.mappings, &cases)
+                .into_iter()
+                .map(|f| format!("{}: {}", label, f)),
+        );
+    }
+    // A case file whose layer is missing. A layer that exists but didn't
+    // load is already reported above.
+    if let Ok(entries) = std::fs::read_dir(dir) {
+        let mut orphans: Vec<String> = entries
+            .filter_map(|e| e.ok())
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .filter(|name| {
+                name.strip_suffix(TESTS_SUFFIX)
+                    .is_some_and(|stem| !dir.join(format!("{}.toml", stem)).exists())
+            })
+            .collect();
+        orphans.sort();
+        for name in orphans {
+            failures.push(format!("{}: no layer file for these cases", name));
+        }
+    }
+    failures
 }
 
 fn assert_no_failures(failures: &[String]) {
@@ -409,7 +482,16 @@ fn shipped_compound_mappings() {
     let path = xplane_uipc_dir().join("mappings.tests.toml");
     let text = std::fs::read_to_string(&path)
         .unwrap_or_else(|e| panic!("cannot read '{}': {}", path.display(), e));
-    assert_no_failures(&run(&config.mappings, &parse_cases(&text)));
+    let mut failures: Vec<String> = run(&config.mappings, &parse_cases(&text))
+        .into_iter()
+        .map(|f| format!("mappings.tests.toml: {}", f))
+        .collect();
+    failures.extend(
+        run_layers(&xplane_uipc_dir().join("aircraft"))
+            .into_iter()
+            .map(|f| format!("aircraft/{}", f)),
+    );
+    assert_no_failures(&failures);
 }
 
 // ─── Runner tests, against inline mappings ─────────────────────────────────────
@@ -767,4 +849,107 @@ write  = 1
 expect_datarefs = { Z = 5696.5, UseSys = 0 }
 "#;
     assert_no_failures(&run(&mappings, &parse_cases(cases)));
+}
+
+// ─── Layer runner tests, against temporary layer folders ─────────────────────
+
+/// A new empty folder holding `files` (name, content).
+fn layer_dir(files: &[(&str, &str)]) -> PathBuf {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    static N: AtomicUsize = AtomicUsize::new(0);
+    let dir = std::env::temp_dir().join(format!(
+        "compound_layers_{}_{}",
+        std::process::id(),
+        N.fetch_add(1, Ordering::Relaxed)
+    ));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    for (name, content) in files {
+        std::fs::write(dir.join(name), content).unwrap();
+    }
+    dir
+}
+
+fn layer_toml() -> String {
+    format!("[aircraft]\nmatch = 'test'\n{}", LIGHTS)
+}
+
+#[test]
+fn covered_layer_passes() {
+    let layer = layer_toml();
+    let dir = layer_dir(&[("test.toml", &layer), ("test.tests.toml", COVERED)]);
+    assert_no_failures(&run_layers(&dir));
+}
+
+#[test]
+fn layer_without_cases_fails_naming_file_and_offset() {
+    let layer = layer_toml();
+    let dir = layer_dir(&[("test.toml", &layer)]);
+    let failures = run_layers(&dir);
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.starts_with("test.tests.toml (not found): ")
+                && f.contains("0x0D0C: no read case")),
+        "{:?}",
+        failures
+    );
+}
+
+#[test]
+fn failing_layer_case_names_the_case_file() {
+    let layer = layer_toml();
+    let cases = format!(
+        "{}\n[[case]]\noffset = 0x3324\nname = \"wrong\"\nstate = {{ A = 1 }}\nexpect = 2\n",
+        COVERED
+    );
+    let dir = layer_dir(&[("test.toml", &layer), ("test.tests.toml", &cases)]);
+    let failures = run_layers(&dir);
+    assert_eq!(failures.len(), 1, "{:?}", failures);
+    assert!(
+        failures[0].starts_with("test.tests.toml: case 'wrong'"),
+        "{:?}",
+        failures
+    );
+}
+
+#[test]
+fn orphaned_case_file_fails() {
+    let dir = layer_dir(&[("gone.tests.toml", COVERED)]);
+    assert_eq!(
+        run_layers(&dir),
+        ["gone.tests.toml: no layer file for these cases"]
+    );
+}
+
+#[test]
+fn layer_that_does_not_load_fails() {
+    let dir = layer_dir(&[
+        ("bad.toml", "[aircraft]\nmatch = '('\n"),
+        ("bad.tests.toml", ""),
+    ]);
+    let failures = run_layers(&dir);
+    assert_eq!(failures.len(), 1, "{:?}", failures);
+    assert!(
+        failures[0].contains("invalid match regex"),
+        "{:?}",
+        failures
+    );
+}
+
+#[test]
+fn layer_with_load_errors_fails() {
+    let layer = format!(
+        "{}\n[[mapping]]\noffset = 0x0574\nfsuipc_type = \"i32\"\ndataref = \"sim/test/dup\"\n",
+        layer_toml()
+    );
+    let dir = layer_dir(&[("test.toml", &layer), ("test.tests.toml", COVERED)]);
+    let failures = run_layers(&dir);
+    assert!(
+        failures
+            .iter()
+            .any(|f| f.starts_with("test.toml: ") && f.contains("mapped more than once")),
+        "{:?}",
+        failures
+    );
 }

@@ -32,10 +32,9 @@
 #         Bcn            = "sim/cockpit2/switches/beacon_on",
 #         Land           = "sim/cockpit2/switches/landing_lights_on",
 #         Taxi           = "sim/cockpit2/switches/taxi_light_on",
-#         B738TaxiSwitch = "laminar/B738/toggle_switch/taxi_light_brightness_pos",
 #         Strb           = "sim/cockpit2/switches/strobe_lights_on",
 #     }
-#     expr        = "$Nav 1 * $Bcn 2 * + $Land 4 * + $B738TaxiSwitch 1 $Taxi ? 8 * + $Strb 16 * +"
+#     expr        = "$Nav 1 * $Bcn 2 * + $Land 4 * + $Taxi 8 * + $Strb 16 * +"
 # 
 #   Expressions can also take an optional conditional to determine when the value is updated, e.g.:
 #
@@ -126,42 +125,45 @@
 # =============================================================================
 
 
-# customise below and reload mappings for your flight
+# Aircraft identity. These generic defaults come from the user aircraft's
+# .acf where X-Plane provides it, and are "Unknown" otherwise. Aircraft layers
+# (aircraft/*.toml) set their own values: customise them there and reload
+# mappings for your flight.
 
 [[mapping]]
 offset = 0x3500  # Aircraft ATC model name
 fsuipc_type = "string"
-static_value_str = "737"
+dataref = "sim/aircraft/view/acf_ICAO"
 size = 24
 
 [[mapping]]
 offset = 0x3d00  # Aircraft title
 fsuipc_type = "string"
-static_value_str = "ZiboMod Boeing 737-800"
+dataref = "sim/aircraft/view/acf_ui_name"
 size = 256
 
 [[mapping]]
 offset = 0x313c  # ATC ID / tail number
 fsuipc_type = "string"
-static_value_str = "VH-VYD"
+dataref = "sim/aircraft/view/acf_tailnum"
 size = 12
 
 [[mapping]]
 offset = 0x2480  # Livery name - mentioned in downloaded FSUIPC changelong
 fsuipc_type = "string"
-static_value_str = "Qantas Airways (VH-VYD)"
+static_value_str = "Unknown"
 size = 128
 
 [[mapping]]
 offset = 0x3160  # ATC type
 fsuipc_type = "string"
-static_value_str = "Boeing"
+static_value_str = "Unknown"
 size = 24
 
 [[mapping]]
 offset = 0x3148  # ATC Airline
 fsuipc_type = "string"
-static_value_str = "Qantas"
+static_value_str = "Unknown"
 size = 24
 
 # required for handshake - versions etc
@@ -297,50 +299,28 @@ write_exprs = {  # 4800 → armed (-0.5), 5620..16383 → 0..1
 [[mapping]]
 offset      = 0x2E80  # Avionics master switch; an expression mapping so it can also run add-on commands
 fsuipc_type = "u32"
-datarefs    = {
-    Av     = "sim/cockpit2/switches/avionics_power_on",
-    CitXAv = "laminar/CitX/electrical/avionics",
-}
+datarefs    = { Av = "sim/cockpit2/switches/avionics_power_on" }
 expr        = "$Av"
 writable    = true
-write_commands = {
-    "sim/systems/avionics_toggle"                 = "$value $Av !=",
-    "laminar/CitX/electrical/cmd_avionics_toggle" = "$value $CitXAv !=",
-}
+write_commands = { "sim/systems/avionics_toggle" = "$value $Av !=" }
 
 [[mapping]]
-offset      = 0x281C  # Battery master on, problematic, because generic always seems to be on
+offset      = 0x281C  # Battery master on
 fsuipc_type = "u32"
-datarefs = {
-    "Zibo738" = "sim/cockpit2/electrical/battery_on[1]",
-    "Generic" = "sim/cockpit/electrical/battery_on",
-}
-expr = "$Zibo738 $Generic |"
+datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
+expr        = "$Generic"
 writable    = true
-# The toggle runs once, only when the requested state differs from $ZBat.
-write_commands = {
-    "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
-    "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
-    "laminar/B738/switch/battery_dn"                  = "$value 1 ==",
-    "laminar/B738/switch/battery_up"                  = "$value 0 ==",
-}
+# The toggle runs once, only when the requested state differs from $Generic.
+write_commands = { "sim/electrical/battery_all_toggle" = "$value $Generic !=" }
 
 [[mapping]]
-offset      = 0x3102  # ELECTRICAL MASTER BATTERY, problematic, because generic always seems to be on, should be writable
+offset      = 0x3102  # ELECTRICAL MASTER BATTERY
 fsuipc_type = "u8"
-datarefs = {
-    "Zibo738" = "sim/cockpit2/electrical/battery_on[1]",
-    "Generic" = "sim/cockpit/electrical/battery_on",
-}
-expr = "$Zibo738 $Generic |"
+datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
+expr        = "$Generic"
 writable    = true
-# The toggle runs once, only when the requested state differs from $ZBat.
-write_commands = {
-    "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
-    "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
-    "laminar/B738/switch/battery_dn"                  = "$value 1 ==",
-    "laminar/B738/switch/battery_up"                  = "$value 0 ==",
-}
+# The toggle runs once, only when the requested state differs from $Generic.
+write_commands = { "sim/electrical/battery_all_toggle" = "$value $Generic !=" }
 
 [[mapping]]
 offset      = 0x0366  # SIM ON GROUND
@@ -376,37 +356,25 @@ scale       = 625.0
 # 0x0D0C  (u16)  rw
 # =============================================================================
 # 1=Nav, 2=Bcn, 4=Land, 8=Taxi, 16=Strobe, 32=Panel, 64=Recognition, 128=Wing, 256=Logo, 512=Cabin (see also $0280, $0281 and $028C)
+# Aircraft layers (aircraft/*.toml) can map more of these bits, such as wing and logo.
 [[mapping]]
 offset      = 0x0D0C
 fsuipc_type = "u16"
 datarefs    = {
-    Nav            = "sim/cockpit2/switches/navigation_lights_on",
-    Bcn            = "sim/cockpit2/switches/beacon_on",
-    Land           = "sim/cockpit2/switches/landing_lights_on",
-    Taxi           = "sim/cockpit2/switches/taxi_light_on",
-    B738TaxiSwitch = "laminar/B738/toggle_switch/taxi_light_brightness_pos",
-    Strb           = "sim/cockpit2/switches/strobe_lights_on",
-    Wing           = "laminar/B738/toggle_switch/wing_light",
-    Logo           = "laminar/B738/toggle_switch/logo_light",
+    Nav  = "sim/cockpit2/switches/navigation_lights_on",
+    Bcn  = "sim/cockpit2/switches/beacon_on",
+    Land = "sim/cockpit2/switches/landing_lights_on",
+    Taxi = "sim/cockpit2/switches/taxi_light_on",
+    Strb = "sim/cockpit2/switches/strobe_lights_on",
 }
-expr        = "$Nav 1 * $Bcn 2 * + $Land 4 * + $B738TaxiSwitch 1 $Taxi ? 8 * + $Strb 16 * + $Wing 128 * + $Logo 256 * +"
+expr        = "$Nav 1 * $Bcn 2 * + $Land 4 * + $Taxi 8 * + $Strb 16 * +"
 writable    = true
-# NOTE: the write_commands are only partially implemented
 write_exprs = {
     Nav  = "$value 1 & 0 !=",
     Bcn  = "$value 2 & 0 !=",
     Land = "$value 4 & 0 !=",
     Taxi = "$value 8 & 0 !=",
     Strb = "$value 16 & 0 !=",
-}
-write_commands = {
-    "laminar/B738/switch/logo_light_toggle"                = "$value 256 & 0 != $Logo !=",
-    "laminar/B738/switch/wing_light_toggle"                = "$value 128 & 0 != $Wing !=",
-    "laminar/B738/toggle_switch/position_light_strobe"     = "$value 16 & 0 !=",
-    "laminar/B738/toggle_switch/position_light_steady"     = "$value 16 & 0 == $value 1 & 0 != &",
-    "laminar/B738/toggle_switch/position_light_off"        = "$value 17 & 0 ==",
-    "laminar/B738/toggle_switch/taxi_light_brightness_on"  = "$value 8 & 0 !=",
-    "laminar/B738/toggle_switch/taxi_light_brightness_off" = "$value 8 & 0 ==",
 }
 
 
@@ -592,25 +560,7 @@ fsuipc_type = "i16"
 dataref     = "sim/flightmodel/engine/ENGN_N1_[3]"
 scale       = 163.84
 
-# ======================================================================
-# DOORS
-#
-# There doesn't appear to be any formal documentation about what 
-# bit correspondes with what door, so this may be inaccurage
-#
-# ===================================================================
-[[mapping]]
-offset      = 0x3367
-fsuipc_type = "u8"
-datarefs    = {
-    738_L1     = "737u/doors/L1",
-    738_L2     = "737u/doors/L2",
-    738_R1     = "737u/doors/R1",
-    738_R2     = "737u/doors/R2",
-    738_FwdCgo = "737u/doors/Fwd_Cargo",
-    738_AftCgo = "737u/doors/aft_Cargo",
-}
-expr        = "$738_L1 $738_L2 | 1 * $738_R2 $738_R1 | 8 * + $738_FwdCgo $738_AftCgo | 32 * +"
+# Doors (0x3367) are mapped per aircraft, in aircraft layers (aircraft/*.toml).
 
 [[mapping]]
 offset = 0x341d

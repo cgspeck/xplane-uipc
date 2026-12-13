@@ -22,6 +22,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{LazyLock, Mutex};
 use std::time::Instant;
 
+use crate::aircraft::{c_buf_to_string, user_aircraft_model};
 use ipc_host::runtime_level::RuntimeLevel;
 
 /// Level for lifecycle event lines: `[log_levels] dataref_lifecycle`.
@@ -788,7 +789,7 @@ struct AircraftIdentity {
 }
 
 fn read_identity() -> AircraftIdentity {
-    let (file, path) = aircraft_model();
+    let (file, path) = user_aircraft_model();
     AircraftIdentity {
         file: or_dash(file),
         path: or_dash(path),
@@ -799,22 +800,8 @@ fn read_identity() -> AircraftIdentity {
     }
 }
 
-/// The user plane's `.acf` file name and path.
-fn aircraft_model() -> (String, String) {
-    let mut file = [0u8; 256];
-    let mut path = [0u8; 512];
-    unsafe {
-        XPLMGetNthAircraftModel(
-            0,
-            file.as_mut_ptr() as *mut c_char,
-            path.as_mut_ptr() as *mut c_char,
-        )
-    };
-    (c_buf_to_string(&file), c_buf_to_string(&path))
-}
-
 fn aircraft_file() -> String {
-    aircraft_model().0
+    user_aircraft_model().0
 }
 
 fn read_string_dataref(name: &str) -> String {
@@ -829,11 +816,6 @@ fn read_string_dataref(name: &str) -> String {
     let got = unsafe { XPLMGetDatab(h, buf.as_mut_ptr() as *mut c_void, 0, len) };
     buf.truncate(got.clamp(0, len) as usize);
     or_dash(c_buf_to_string(&buf).trim().to_string())
-}
-
-fn c_buf_to_string(buf: &[u8]) -> String {
-    let end = buf.iter().position(|&b| b == 0).unwrap_or(buf.len());
-    String::from_utf8_lossy(&buf[..end]).into_owned()
 }
 
 fn or_dash(s: String) -> String {

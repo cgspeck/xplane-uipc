@@ -67,7 +67,7 @@ See:
 
 See [SLC-OFFSETS.md](docs\SLC-OFFSETS.md) for links and references.
 
-Make your changes to `C:\X-Plane 12\Resources\plugins\xplane-uipc\mappings.toml`, then click "X-Plane UIPC" ->  "Reload Mappings".
+Make your changes to `C:\X-Plane 12\Resources\plugins\xplane-uipc\mappings.toml` (or to an [aircraft layer](#aircraft-layers)), then click "X-Plane UIPC" ->  "Reload Mappings".
 
 ### Mapping tests
 
@@ -76,6 +76,35 @@ Expression mappings that combine several datarefs or handle writes, such as the 
 ```shell
 cargo test -p uipc-mapping --test compound_mappings
 ```
+
+### Aircraft layers
+
+Mappings that only work in one aircraft go in an aircraft layer rather than in `mappings.toml`. A layer is a TOML file in the `aircraft` folder next to `mappings.toml` (`C:\X-Plane 12\Resources\plugins\xplane-uipc\aircraft`). Its `[aircraft]` table says which aircraft it's for, and its `[[mapping]]` entries use the same format as `mappings.toml`:
+
+```toml
+[aircraft]
+name  = "My Aircraft"                     # optional: defaults to the file name
+match = '(?i)/My Aircraft/my_plane\.acf$'  # regex on the .acf path
+
+[[mapping]]
+offset      = 0x0D0C
+fsuipc_type = "u16"
+datarefs    = {
+    Nav  = "sim/cockpit2/switches/navigation_lights_on",
+    Logo = "myaddon/lights/logo_switch",
+}
+expr        = "$Nav 1 * $Logo 256 * +"
+```
+
+`match` is a [regex](https://docs.rs/regex/latest/regex/#syntax) matched against the user aircraft's `.acf` path relative to the X-Plane folder, with `/` separators, such as `Aircraft/B737-800X/b738.acf`. It matches anywhere in the path unless you anchor it: `$` ties it to the end and `^` to the start. `(?i)` makes it case-insensitive. To find the path, load the aircraft and look in `uipc.log`: the mappings line says `Aircraft 'Aircraft/...': ...`, and the diagnostics identity line shows the full path.
+
+When the user aircraft loads, and on "Reload Mappings", the plugin tries the layers in file-name order and uses the first one that matches. If others match too, the log warns and names them. Each offset in that layer replaces the `mappings.toml` mapping for the same offset, and offsets the layer doesn't map keep the `mappings.toml` mapping. If a dataref or command that a layer mapping names isn't found, that offset falls back to the `mappings.toml` mapping, and the log says which name was missing. An offset only the layer maps is used anyway. A layer that doesn't load is skipped with an error in the log, and the other mappings still load.
+
+[`aircraft/zibo-737.toml`](xplane_uipc/aircraft/zibo-737.toml) is the shipped example. To write a new layer, take dataref dumps in the aircraft (see [Aircraft and dataref diagnostics](#aircraft-and-dataref-diagnostics)) to see which datarefs its plugins provide and when.
+
+Compound layer mappings need test cases in `aircraft/<name>.tests.toml`, in the same format as `mappings.tests.toml`. These stay in the source tree and aren't shipped.
+
+`cargo xtask deploy` and `cargo xtask mappings` overwrite the shipped layer files in the X-Plane folder, so keep your own changes in a file with a different name.
 
 ### Built-in offsets
 

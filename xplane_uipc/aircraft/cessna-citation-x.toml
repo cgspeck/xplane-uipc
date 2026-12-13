@@ -1,0 +1,74 @@
+# =============================================================================
+# Laminar Research Cessna Citation X aircraft layer
+# =============================================================================
+# Offsets here replace the mappings.toml mapping for the same offset while the
+# Citation X is the user aircraft. If a dataref or command a mapping names
+# isn't found, that offset uses the mappings.toml mapping instead. See the
+# README's "Aircraft layers" section.
+
+[aircraft]
+name  = "Cessna Citation X"
+match = '(?i)/Cessna Citation X/Cessna_CitationX\.acf$'
+
+# =============================================================================
+# IDENTITY
+# =============================================================================
+# Tail number, livery and airline come from mappings.toml. Customise for
+# your flight, then reload mappings.
+
+[[mapping]]
+offset = 0x3d00  # Aircraft title
+fsuipc_type = "string"
+static_value_str = "Cessna Citation X"
+size = 256
+
+[[mapping]]
+offset = 0x3500  # Aircraft ATC model name
+fsuipc_type = "string"
+static_value_str = "C750"
+size = 24
+
+[[mapping]]
+offset = 0x3160  # ATC type
+fsuipc_type = "string"
+static_value_str = "Cessna"
+size = 24
+
+[[mapping]]
+offset      = 0x2E80  # Avionics master switch
+fsuipc_type = "u32"
+datarefs    = {
+    Av     = "sim/cockpit2/switches/avionics_power_on",
+    CitXAv = "laminar/CitX/electrical/avionics",
+}
+expr        = "$Av"
+writable    = true
+# Each toggle runs only when its switch differs from the request.
+write_commands = {
+    "sim/systems/avionics_toggle"                 = "$value $Av !=",
+    "laminar/CitX/electrical/cmd_avionics_toggle" = "$value $CitXAv !=",
+}
+
+[[mapping]]
+offset      = 0x281C  # Battery master on
+fsuipc_type = "u32"
+datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
+expr        = "$Generic"
+writable    = true
+# Each toggle runs once, only when the requested state differs from $Generic.
+write_commands = {
+    "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
+    "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
+}
+
+[[mapping]]
+offset      = 0x3102  # ELECTRICAL MASTER BATTERY
+fsuipc_type = "u8"
+datarefs    = { Generic = "sim/cockpit/electrical/battery_on" }
+expr        = "$Generic"
+writable    = true
+# Each toggle runs once, only when the requested state differs from $Generic.
+write_commands = {
+    "sim/electrical/battery_all_toggle"               = "$value $Generic !=",
+    "laminar/CitX/electrical/cmd_battery_left_toggle" = "$value $Generic !=",
+}
