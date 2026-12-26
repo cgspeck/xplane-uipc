@@ -125,6 +125,21 @@ fn citation_x_layer_is_chosen_for_the_citation_x() {
 }
 
 #[test]
+fn toliss_a20n_layer_is_chosen_for_the_toliss_a20n() {
+    let set = load_layers(xplane_uipc_dir().join("aircraft"));
+    let m = select_layer(&set.layers, "Aircraft/ToLissA320_V1p3p3/a320_StdDef.acf").unwrap();
+    assert_eq!(m.layer.name, "Airbus A320N");
+    assert!(m.also_matched.is_empty());
+    assert!(
+        select_layer(
+            &set.layers,
+            "Aircraft/Laminar Research/Cessna 172 SP/Cessna_172SP.acf"
+        )
+        .is_none()
+    );
+}
+
+#[test]
 fn default_mappings_name_no_citation_x_datarefs_or_commands() {
     let config = load_mappings(xplane_uipc_dir().join("mappings.toml")).unwrap();
     for m in &config.mappings {
