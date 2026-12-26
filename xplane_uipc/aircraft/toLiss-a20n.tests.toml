@@ -1,0 +1,234 @@
+# =============================================================================
+# Compound mapping test cases for aircraft/toLiss-a20n.toml
+# =============================================================================
+# Run with: cargo test -p uipc-mapping --test compound_mappings
+#
+# Same format and coverage rules as xplane_uipc/mappings.tests.toml, checked
+# against the ToLiss A20N layer's mappings. state names are the layer's
+# datarefs names.
+
+# =============================================================================
+# LIGHTS 0x0D0C: 1=Nav, 2=Bcn, 4=Land, 8=Taxi, 16=Strobe, 128=Wing, 256=Logo
+# The multi-position switches are normalised: nav modes 1 and 2 both count as
+# nav on, logo is on only in mode 2, taxi positions 1 and 2 both count as taxi
+# on, strobe on (1) and auto (2) both count as strobe on, and landing lights
+# are on only when the left or right switch is at 2.
+# =============================================================================
+
+[[case]]
+offset = 0x0D0C
+name   = "all off"
+expect = 0
+
+[[case]]
+offset = 0x0D0C
+name   = "nav mode 1"
+state  = { Nav = 1 }
+expect = 1
+
+[[case]]
+offset = 0x0D0C
+name   = "nav mode 2 (nav and logo)"
+state  = { Nav = 2 }
+expect = 257
+
+[[case]]
+offset = 0x0D0C
+name   = "beacon only"
+state  = { Bcn = 1 }
+expect = 2
+
+[[case]]
+offset = 0x0D0C
+name   = "left landing on"
+state  = { LandL = 2 }
+expect = 4
+
+[[case]]
+offset = 0x0D0C
+name   = "right landing on"
+state  = { LandR = 2 }
+expect = 4
+
+[[case]]
+offset = 0x0D0C
+name   = "left landing off"
+state  = { LandL = 1 }
+expect = 0
+
+[[case]]
+offset = 0x0D0C
+name   = "right landing off"
+state  = { LandR = 1 }
+expect = 0
+
+[[case]]
+offset = 0x0D0C
+name   = "left landing on, right off"
+state  = { LandL = 2, LandR = 1 }
+expect = 4
+
+[[case]]
+offset = 0x0D0C
+name   = "both landing on share one bit"
+state  = { LandL = 2, LandR = 2 }
+expect = 4
+
+[[case]]
+offset = 0x0D0C
+name   = "taxi position"
+state  = { Taxi = 1 }
+expect = 8
+
+[[case]]
+offset = 0x0D0C
+name   = "takeoff position counts as taxi"
+state  = { Taxi = 2 }
+expect = 8
+
+[[case]]
+offset = 0x0D0C
+name   = "strobe on"
+state  = { Strb = 1 }
+expect = 16
+
+[[case]]
+offset = 0x0D0C
+name   = "strobe auto counts as on"
+state  = { Strb = 2 }
+expect = 16
+
+[[case]]
+offset = 0x0D0C
+name   = "wing only"
+state  = { Wing = 1 }
+expect = 128
+
+[[case]]
+offset = 0x0D0C
+name   = "all on"
+state  = { Nav = 2, Bcn = 1, LandL = 2, LandR = 2, Taxi = 2, Strb = 2, Wing = 1 }
+expect = 415
+
+[[case]]
+offset = 0x0D0C
+name   = "all on except beacon"
+state  = { Nav = 2, LandL = 2, LandR = 2, Taxi = 2, Strb = 2, Wing = 1 }
+expect = 413
+
+[[case]]
+offset = 0x0D0C
+name   = "all on except landing (switches at off)"
+state  = { Nav = 2, Bcn = 1, LandL = 1, LandR = 1, Taxi = 2, Strb = 2, Wing = 1 }
+expect = 411
+
+[[case]]
+offset = 0x0D0C
+name   = "all on except taxi"
+state  = { Nav = 2, Bcn = 1, LandL = 2, LandR = 2, Strb = 2, Wing = 1 }
+expect = 407
+
+[[case]]
+offset = 0x0D0C
+name   = "all on except strobe"
+state  = { Nav = 2, Bcn = 1, LandL = 2, LandR = 2, Taxi = 2, Wing = 1 }
+expect = 399
+
+[[case]]
+offset = 0x0D0C
+name   = "all on except wing"
+state  = { Nav = 2, Bcn = 1, LandL = 2, LandR = 2, Taxi = 2, Strb = 2 }
+expect = 287
+
+[[case]]
+offset = 0x0D0C
+name   = "all on except nav and logo"
+state  = { Bcn = 1, LandL = 2, LandR = 2, Taxi = 2, Strb = 2, Wing = 1 }
+expect = 158
+
+[[case]]
+offset = 0x0D0C
+name   = "all on with nav mode 1 (no logo)"
+state  = { Nav = 1, Bcn = 1, LandL = 2, LandR = 2, Taxi = 2, Strb = 2, Wing = 1 }
+expect = 159
+
+# =============================================================================
+# DOORS 0x3367: 1 = L1 or L2, 8 = R1 or R2, 32 = forward or aft cargo.
+# =============================================================================
+
+[[case]]
+offset = 0x3367
+name   = "all closed"
+expect = 0
+
+[[case]]
+offset = 0x3367
+name   = "L1"
+state  = { L1 = 1 }
+expect = 1
+
+[[case]]
+offset = 0x3367
+name   = "L2"
+state  = { L2 = 1 }
+expect = 1
+
+[[case]]
+offset = 0x3367
+name   = "L1 and L2 share a bit"
+state  = { L1 = 1, L2 = 1 }
+expect = 1
+
+[[case]]
+offset = 0x3367
+name   = "R1"
+state  = { R1 = 1 }
+expect = 8
+
+[[case]]
+offset = 0x3367
+name   = "R2"
+state  = { R2 = 1 }
+expect = 8
+
+[[case]]
+offset = 0x3367
+name   = "R1 and R2 share a bit"
+state  = { R1 = 1, R2 = 1 }
+expect = 8
+
+[[case]]
+offset = 0x3367
+name   = "forward cargo"
+state  = { FwdCgo = 1 }
+expect = 32
+
+[[case]]
+offset = 0x3367
+name   = "aft cargo"
+state  = { AftCgo = 1 }
+expect = 32
+
+[[case]]
+offset = 0x3367
+name   = "forward and aft cargo share a bit"
+state  = { FwdCgo = 1, AftCgo = 1 }
+expect = 32
+
+[[case]]
+offset = 0x3367
+name   = "all open"
+state  = { L1 = 1, L2 = 1, R1 = 1, R2 = 1, FwdCgo = 1, AftCgo = 1 }
+expect = 41
+
+[[case]]
+offset = 0x3367
+name   = "all open except cargo"
+state  = { L1 = 1, L2 = 1, R1 = 1, R2 = 1 }
+expect = 9
+
+[[case]]
+offset = 0x3367
+name   = "forward left and right only"
+state  = { L1 = 1, R1 = 1 }
+expect = 9
