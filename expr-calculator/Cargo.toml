@@ -5,4 +5,4 @@ edition = "2024"
 
 [dependencies]
 uipc-expr = { path = "../uipc-expr" }
-reedline = "0.53"
+reedline = "0.54"
